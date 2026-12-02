@@ -402,6 +402,22 @@ select.lxd_search { width: 150px; }
   border-top: 1px solid #eef2f8; background: #fbfcfe;
 }
 
+/* 制作流程提示词列表 */
+.lxd_promptlist { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
+
+.lxd_promptlist li {
+  padding: 14px 16px; border: 1px solid var(--lxd_line); border-radius: 12px;
+  background: #fbfcff; transition: border-color .18s, box-shadow .18s;
+}
+
+.lxd_promptlist li:hover { border-color: #cfe0ff; box-shadow: 0 6px 18px rgba(29, 52, 110, .06); }
+
+.lxd_prompt_head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.lxd_prompt_head b { font-size: 14px; color: var(--lxd_ink); }
+.lxd_prompt_ops { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.lxd_prompt_ops time { font-size: 12px; color: #8a93a6; }
+.lxd_promptlist li p { margin: 0; font-size: 13.5px; line-height: 1.75; color: #3c4453; word-break: break-word; }
+
 /* ---------- 响应式 ---------- */
 @media (max-width: 900px) {
   .lxd_hero h1 { font-size: 32px; }
@@ -409,6 +425,7 @@ select.lxd_search { width: 150px; }
   .lxd_navcard { grid-template-columns: 1fr 1fr; }
   .lxd_grid2, .lxd_wronglist, .lxd_reviewlist { grid-template-columns: 1fr; }
   .lxd_shots { grid-template-columns: 1fr; }
+  .lxd_prompt_head { flex-wrap: wrap; }
   .lxd_linkcard { align-items: flex-start; }
   .lxd_card { padding: 20px 18px 24px; }
   .lxd_card_head { flex-wrap: wrap; }
