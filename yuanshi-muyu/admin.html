@@ -157,6 +157,11 @@
   // 登录拦截：未登录直接跳转登录页
   if (!LI.isLogin()) { location.href = 'login.html'; return; }
 
+  // 纯静态托管（GitHub Pages / 本地双击打开）时没有 /api 后端，后台改为读取本地示例 JSON
+  var STATIC = /(^|\.)github\.io$/i.test(location.hostname) ||
+               /\.netlify\.app$/i.test(location.hostname) ||
+               location.protocol === 'file:';
+
   var STATUS = ['待付款', '待发货', '配送中', '已签收', '退款售后'];
   var cats = [];
   var charts = { cat: null, trend: null };
@@ -183,6 +188,10 @@
       LI.logout();
       LI.toast('登录已失效，请重新登录');
       setTimeout(function () { location.href = 'login.html'; }, 700);
+      return;
+    }
+    if (err && err.network) {
+      LI.toast('接口服务不可用：请在本机运行 node server.js（端口 8311）后重试');
       return;
     }
     LI.toast((err && err.message) || '操作失败，请稍后再试');
@@ -243,6 +252,7 @@
 
   // 加载 KPI、分类分布与近 7 天趋势数据
   function loadOverview() {
+    if (STATIC) { renderLocalOverview(); return; }
     LI.request('/admin/stat/overview').then(function (data) {
       renderKpis(data.kpi);
       renderCatChart(data.catDist);
@@ -258,12 +268,43 @@
       ['库存总量', kpi.stockTotal],
       ['总销量', kpi.salesTotal],
       ['订单总数', kpi.orderCount],
-      ['订单总额', '¥' + kpi.orderAmount],
+      ['订单总额', typeof kpi.orderAmount === 'number' ? '¥' + kpi.orderAmount : kpi.orderAmount],
       ['注册用户', kpi.userCount]
     ];
     document.getElementById('liKpis').innerHTML = items.map(function (it) {
       return '<div class="li-kpi"><b>' + esc(it[1]) + '</b><span>' + esc(it[0]) + '</span></div>';
     }).join('');
+  }
+
+  // 静态演示：用本地 JSON 计算 KPI 与分类分布，订单类指标显示占位符
+  function renderLocalOverview() {
+    Promise.all([LI.fetchData('products.json'), LI.fetchData('categories.json')]).then(function (res) {
+      var prod = res[0] || [];
+      var list = res[1] || [];
+      var stock = 0;
+      var sales = 0;
+      prod.forEach(function (p) { stock += Number(p.stock) || 0; sales += Number(p.sales) || 0; });
+      renderKpis({
+        productCount: prod.length,
+        stockTotal: stock,
+        salesTotal: sales,
+        orderCount: '—',
+        orderAmount: '—',
+        userCount: '—'
+      });
+      renderCatChart(list.map(function (c) {
+        var key = c.key || String(c.en || '').toLowerCase();
+        return { name: c.name, count: prod.filter(function (p) { return p.cat === key; }).length };
+      }));
+      renderLocalTrendNote();
+    });
+  }
+
+  // 静态演示：趋势图改为文字提示，避免留下一块空白图表区
+  function renderLocalTrendNote() {
+    if (charts.trend) { charts.trend.dispose(); charts.trend = null; }
+    document.getElementById('liChartTrend').innerHTML =
+      '<div class="li-admin-empty">静态演示环境：近 7 天订单趋势需在本机启动 node server.js 后查看</div>';
   }
 
   // 初始化两个 ECharts 实例
@@ -350,9 +391,25 @@
 
   // 加载商品分页数据
   function loadProducts() {
+    if (STATIC) { loadLocalProducts(); return; }
     var s = state.product;
     var q = '?page=' + s.page + '&size=' + s.size + '&kw=' + encodeURIComponent(s.kw);
     LI.request('/admin/products/list' + q).then(renderProducts).catch(handleError);
+  }
+
+  // 静态演示：直接读本地 JSON，完成筛选与分页
+  function loadLocalProducts() {
+    var s = state.product;
+    LI.fetchData('products.json').then(function (all) {
+      var list = (all || []).filter(function (p) {
+        return !s.kw || (p.name + p.sub + p.desc).indexOf(s.kw) > -1;
+      });
+      var total = list.length;
+      var totalPages = Math.max(1, Math.ceil(total / s.size));
+      if (s.page > totalPages) s.page = totalPages;
+      var start = (s.page - 1) * s.size;
+      renderProducts({ list: list.slice(start, start + s.size), total: total, page: s.page, size: s.size });
+    });
   }
 
   // 渲染商品表格与分页条
@@ -439,11 +496,31 @@
 
   // 加载分类列表（用于下拉与分类表格）
   function loadCategories(callback) {
+    if (STATIC) { loadLocalCategories(callback); return; }
     LI.request('/admin/categories/list').then(function (data) {
       cats = data.list || [];
       renderCategories();
       if (callback) callback();
     }).catch(handleError);
+  }
+
+  // 静态演示：从本地 JSON 读取分类，并按商品数据统计各分类数量
+  function loadLocalCategories(callback) {
+    Promise.all([LI.fetchData('categories.json'), LI.fetchData('products.json')]).then(function (res) {
+      var prod = res[1] || [];
+      cats = (res[0] || []).map(function (c) {
+        var key = c.key || String(c.en || '').toLowerCase();
+        return {
+          id: c.id,
+          key: key,
+          name: c.name,
+          icon: c.icon,
+          count: prod.filter(function (p) { return p.cat === key; }).length
+        };
+      });
+      renderCategories();
+      if (callback) callback();
+    });
   }
 
   // 客户端筛选 + 分页渲染分类表格
@@ -524,9 +601,18 @@
 
   // 加载订单分页数据
   function loadOrders() {
+    if (STATIC) { renderLocalOrders(); return; }
     var s = state.order;
     var q = '?page=' + s.page + '&size=' + s.size + '&kw=' + encodeURIComponent(s.kw) + '&status=' + encodeURIComponent(s.status);
     LI.request('/admin/orders/list' + q).then(renderOrders).catch(handleError);
+  }
+
+  // 静态演示：订单只存在于数据库中，给出明确提示而不是报错
+  function renderLocalOrders() {
+    var s = state.order;
+    document.getElementById('liOrderBody').innerHTML =
+      '<tr><td colspan="7" class="li-admin-empty">静态演示环境：订单数据需在本机启动 node server.js 后查看</td></tr>';
+    LI.renderPager(document.getElementById('liOrderPager'), { total: 0, page: 1, size: s.size }, function () {});
   }
 
   // 渲染订单表格与分页条
@@ -707,6 +793,9 @@
   bindEvents();
   loadOverview();
   loadCategories();
+  if (STATIC) {
+    LI.toast('静态演示环境：数据来自本地示例文件，增删改需在本机运行 node server.js');
+  }
 })();
 </script>
 </body>
