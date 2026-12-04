@@ -624,3 +624,88 @@ input, select, textarea { font-family: inherit; outline: none; }
 .li-cs-input { display: flex; gap: 8px; padding: 10px; background: #fff; }
 .li-cs-input input { flex: 1; border: 1px solid var(--li-line); border-radius: 18px; padding: 8px 12px; font-size: 13px; }
 .li-cs-input button { background: var(--li-primary); color: #fff; border-radius: 18px; padding: 0 16px; font-size: 13px; }
+
+/* ---------- 首页活动区（对标源氏木语小程序 01/02 模块） ---------- */
+.li-act {
+  background: #c0392b; border-radius: var(--li-radius);
+  padding: 12px 10px 14px; margin: 14px 0;
+}
+.li-act-title { color: #fff; font-size: 18px; font-weight: 800; padding: 0 4px 12px; letter-spacing: .5px; }
+.li-act-title span { font-size: 25px; font-weight: 800; margin-right: 3px; }
+
+/* 活动 01：三列商品卡 */
+.li-act-prods { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.li-act-prod { background: #fff; border-radius: 10px; overflow: hidden; }
+.li-act-pic { position: relative; aspect-ratio: 1 / 1; background: #efe7da; }
+.li-act-pic img { width: 100%; height: 100%; object-fit: cover; }
+.li-act-ptag {
+  position: absolute; top: 7px; left: 7px; right: 7px;
+  color: #fff; font-size: 12px; font-weight: 700; line-height: 1.3;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, .5);
+}
+.li-act-body { padding: 8px 5px 10px; text-align: center; }
+.li-act-save {
+  position: relative; display: inline-block; background: #c0392b; color: #fff;
+  font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; white-space: nowrap;
+}
+.li-act-save::before {
+  content: ''; position: absolute; left: 8px; top: -4px;
+  border: 4px solid transparent; border-bottom-color: #c0392b; transform: rotate(-24deg);
+}
+.li-act-price { display: flex; align-items: flex-end; justify-content: center; gap: 2px; margin-top: 7px; }
+.li-act-price small { font-size: 10px; color: var(--li-text); padding-bottom: 3px; white-space: nowrap; }
+.li-act-price b { font-size: 25px; line-height: 1; font-weight: 800; color: #c0392b; letter-spacing: -.5px; }
+.li-act-stamp {
+  font-style: normal; font-size: 9px; color: #c0392b; border: 1px solid #c0392b;
+  border-radius: 4px; width: 15px; height: 15px; display: grid; place-items: center;
+  margin: 0 0 2px 2px; transform: rotate(-8deg);
+}
+.li-act-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 13px; padding: 0 4px; }
+.li-act-foot > span { color: #fff; font-size: 16px; font-weight: 700; letter-spacing: 1px; }
+.li-act-enter { background: #fff; color: #c0392b; font-size: 13px; font-weight: 700; border-radius: 20px; padding: 6px 16px; }
+
+/* 活动 02：领券面板 */
+.li-cpn-panel { background: #fff; border-radius: 12px; padding: 14px 10px 12px; }
+.li-cpn-title { font-size: 16px; font-weight: 700; padding: 0 4px; }
+.li-cpn-grid { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; }
+.li-cpn-grid2 { grid-template-columns: repeat(2, 1fr); max-width: 74%; margin: 8px auto 0; }
+.li-cpn { position: relative; display: block; text-align: center; padding: 4px 2px 6px; width: 100%; }
+.li-cpn-grid .li-cpn:not(:first-child)::before {
+  content: ''; position: absolute; left: 0; top: 14%; height: 72%; border-left: 1px dashed #e0d8ca;
+}
+.li-cpn-num { position: relative; display: inline-block; color: #c0392b; font-size: 36px; font-weight: 800; line-height: 1.1; letter-spacing: -.5px; }
+.li-cpn-num i { font-style: normal; font-size: 14px; font-weight: 700; position: relative; top: -12px; margin-right: 1px; }
+.li-cpn-flag {
+  position: absolute; top: -3px; right: -13px; width: 18px; height: 18px;
+  background: #26221e; color: #fff; border-radius: 50%; font-size: 10px; font-style: normal;
+  font-weight: 400; display: grid; place-items: center;
+}
+.li-cpn-sub { display: block; font-size: 12px; color: var(--li-text); margin-top: 1px; }
+.li-cpn-cond {
+  display: inline-block; margin-top: 7px; background: #c0392b; color: #fff;
+  font-size: 11px; border-radius: 20px; padding: 3px 11px; white-space: nowrap;
+}
+.li-cpn-divider { border-top: 1px solid #f0e9dd; margin: 14px 0 12px; }
+.li-cpn-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.li-cpn-more {
+  border: 1px solid #c0392b; color: #c0392b; border-radius: 20px;
+  padding: 4px 10px; font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+.li-cpn-extra {
+  margin-top: 12px; background: #f5f2ec; border-radius: 10px;
+  padding: 10px 2px; display: grid; grid-template-columns: repeat(4, 1fr);
+}
+.li-cpn-extra .li-cpn-num { font-size: 27px; }
+.li-cpn-extra .li-cpn-num i { font-size: 12px; top: -8px; }
+.li-cpn-extra .li-cpn-flag { width: 15px; height: 15px; font-size: 9px; right: -11px; }
+
+/* 已领取状态：数字与角标置灰、条件按钮变为已领取 */
+.li-cpn.li-got .li-cpn-num { color: #b7ad9c; }
+.li-cpn.li-got .li-cpn-flag { background: #b7ad9c; }
+.li-cpn.li-got .li-cpn-cond { background: #c9c0b1; }
+
+@media (max-width: 360px) {
+  .li-act-title { font-size: 16px; }
+  .li-act-price b { font-size: 22px; }
+  .li-cpn-num { font-size: 31px; }
+}
