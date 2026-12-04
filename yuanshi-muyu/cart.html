@@ -84,7 +84,7 @@
       row.className = 'li-cart-item';
       row.innerHTML =
         '<div class="li-cart-check"><div class="li-checkbox ' + (on ? 'on' : '') + '" data-sel="' + item.id + '">' + (on ? '&#10003;' : '') + '</div></div>' +
-        '<img src="img/' + item.img + '" alt="' + item.name + '">' +
+        '<img src="' + LI.imgUrl(item.img) + '" alt="' + item.name + '">' +
         '<div class="li-cart-info">' +
           '<div class="li-name">' + item.name + '</div>' +
           '<div class="li-sub">' + item.sub + '</div>' +
@@ -144,7 +144,7 @@
     grid.innerHTML = picks.map(function (p) {
       var oldPrice = Math.round(p.price * 1.43);
       return '<a class="li-recom-card" href="detail.html?id=' + p.id + '">' +
-        '<img src="img/' + p.img + '" alt="' + p.name + '">' +
+        '<img src="' + LI.imgUrl(p.img) + '" alt="' + p.name + '">' +
         '<div class="li-recom-info">' +
           '<div class="li-recom-name">【限时抢7折】' + p.name + '</div>' +
           '<div class="li-recom-tag">限时抢</div>' +

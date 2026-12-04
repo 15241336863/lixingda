@@ -29,6 +29,10 @@
       <button class="li-admin-tab" data-tab="product">商品管理</button>
       <button class="li-admin-tab" data-tab="category">分类管理</button>
       <button class="li-admin-tab" data-tab="order">订单管理</button>
+      <button class="li-admin-tab" data-tab="banner">轮播管理</button>
+      <button class="li-admin-tab" data-tab="activity">活动管理</button>
+      <button class="li-admin-tab" data-tab="coupon">优惠券管理</button>
+      <button class="li-admin-tab" data-tab="review">评价管理</button>
     </div>
 
     <!-- 仪表盘 -->
@@ -125,6 +129,70 @@
         <div class="li-pager" id="liOrderPager"></div>
       </div>
     </section>
+
+    <!-- 轮播管理 -->
+    <section class="li-admin-sec li-hidden" id="liTab-banner">
+      <div class="li-panel">
+        <div class="li-panel-head">
+          <h3>轮播列表</h3>
+          <button class="li-mini-btn li-primary" id="liAddBanner">新增轮播</button>
+        </div>
+        <div class="li-table-wrap">
+          <table class="li-admin-table">
+            <thead><tr><th>ID</th><th>图片</th><th>标题</th><th>副标题</th><th>链接</th><th>排序</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="liBannerBody"><tr><td colspan="8" class="li-admin-empty">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 活动管理 -->
+    <section class="li-admin-sec li-hidden" id="liTab-activity">
+      <div class="li-panel">
+        <div class="li-panel-head">
+          <h3>活动列表</h3>
+          <button class="li-mini-btn li-primary" id="liAddActivity">新增活动</button>
+        </div>
+        <div class="li-table-wrap">
+          <table class="li-admin-table">
+            <thead><tr><th>ID</th><th>分区</th><th>标签</th><th>立省文案</th><th>到手价</th><th>商品ID</th><th>排序</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="liActivityBody"><tr><td colspan="9" class="li-admin-empty">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 优惠券管理 -->
+    <section class="li-admin-sec li-hidden" id="liTab-coupon">
+      <div class="li-panel">
+        <div class="li-panel-head">
+          <h3>优惠券列表</h3>
+          <button class="li-mini-btn li-primary" id="liAddCoupon">新增优惠券</button>
+        </div>
+        <div class="li-table-wrap">
+          <table class="li-admin-table">
+            <thead><tr><th>ID</th><th>分组</th><th>金额</th><th>门槛</th><th>排序</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="liCouponBody"><tr><td colspan="7" class="li-admin-empty">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 评价管理 -->
+    <section class="li-admin-sec li-hidden" id="liTab-review">
+      <div class="li-panel">
+        <div class="li-panel-head">
+          <h3>评价列表</h3>
+          <button class="li-mini-btn li-primary" id="liAddReview">新增评价</button>
+        </div>
+        <div class="li-table-wrap">
+          <table class="li-admin-table">
+            <thead><tr><th>ID</th><th>用户</th><th>商品</th><th>评分</th><th>内容</th><th>时间</th><th>排序</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="liReviewBody"><tr><td colspan="9" class="li-admin-empty">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </div>
 </main>
 
@@ -211,7 +279,23 @@
 
   /* ---------- 弹窗 ---------- */
 
-  // 打开发送弹窗，fields 支持 input/select/textarea
+  // 上传商品图片到后端 img/uploads，返回数据库可直接保存的相对路径
+  function uploadImage(file) {
+    if (STATIC) return Promise.reject(new Error('静态演示环境不支持上传，请在本机运行 node server.js（8311）'));
+    var fd = new FormData();
+    fd.append('file', file);
+    var headers = {};
+    var token = LI.getToken();
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return fetch(LI.apiBase + '/admin/upload/image', { method: 'POST', headers: headers, body: fd })
+      .then(function (res) { return res.json(); })
+      .then(function (json) {
+        if (json.code !== 0) throw new Error(json.message || '上传失败');
+        return json.data;
+      });
+  }
+
+  // 打开弹窗，fields 支持 input/select/textarea/image
   function openModal(title, fields, values, onSubmit) {
     document.getElementById('liModalTitle').textContent = title;
     var form = document.getElementById('liModalForm');
@@ -229,8 +313,34 @@
       if (f.type === 'textarea') {
         return label + '<textarea data-k="' + esc(f.key) + '" placeholder="' + esc(f.placeholder || '') + '">' + esc(val) + '</textarea></label>';
       }
+      if (f.type === 'image') {
+        return label +
+          '<div class="li-imgpick">' +
+            '<img class="li-imgpick-pv" data-imgpreview src="' + LI.imgUrl(val) + '" alt="图片预览">' +
+            '<div class="li-imgpick-main">' +
+              '<input data-k="' + esc(f.key) + '" type="text" value="' + esc(val) + '" placeholder="' + esc(f.placeholder || '') + '">' +
+              '<div class="li-imgpick-ops">' +
+                '<label class="li-imgpick-btn">选择本地图片<input type="file" accept="image/*" data-imgfile hidden></label>' +
+                '<span class="li-imgpick-tip">上传后自动回填路径，保存即写入数据库</span>' +
+              '</div>' +
+            '</div>' +
+          '</div></label>';
+      }
       return label + '<input data-k="' + esc(f.key) + '" type="' + esc(f.type || 'text') + '" value="' + esc(val) + '" placeholder="' + esc(f.placeholder || '') + '"></label>';
     }).join('');
+    var fileInput = form.querySelector('[data-imgfile]');
+    if (fileInput) {
+      fileInput.addEventListener('change', function () {
+        var file = fileInput.files && fileInput.files[0];
+        if (!file) return;
+        LI.toast('图片上传中…');
+        uploadImage(file).then(function (data) {
+          form.querySelector('[data-k="img"]').value = data.img;
+          form.querySelector('[data-imgpreview]').src = LI.imgUrl(data.img);
+          LI.toast('图片已上传，保存后生效');
+        }).catch(function (e) { LI.toast(e.message || '上传失败'); });
+      });
+    }
     modalSubmit = function () {
       var payload = {};
       form.querySelectorAll('[data-k]').forEach(function (el) { payload[el.dataset.k] = el.value; });
@@ -458,7 +568,7 @@
       { key: 'stock', label: '库存', type: 'number' },
       { key: 'sales', label: '销量', type: 'number' },
       { key: 'rating', label: '评分', type: 'number' },
-      { key: 'img', label: '图片文件名', placeholder: '如 sofa-modern.png' },
+      { key: 'img', label: '商品图片', type: 'image', placeholder: '上传后自动生成，如 uploads/p123.jpg' },
       { key: 'sub', label: '副标题', placeholder: '如 北美橡木·布艺软包' },
       { key: 'tag', label: '促销标签', placeholder: '热卖 / 新品 / 套装' },
       { key: 'desc', label: '商品描述', type: 'textarea' }
@@ -691,6 +801,352 @@
     }).catch(handleError);
   }
 
+  /* ---------- 轮播 / 活动 / 优惠券 / 评价 管理 ---------- */
+
+  // 状态列：启用 / 停用标签
+  function lxd_activeChip(v) {
+    return Number(v)
+      ? '<span class="li-chip st-3">启用</span>'
+      : '<span class="li-chip st-1">停用</span>';
+  }
+
+  // 状态下拉选项
+  function lxd_activeOptions() {
+    return [{ value: 1, label: '启用' }, { value: 0, label: '停用' }];
+  }
+
+  // 静态演示拦截：只读展示，提示需启动本地服务
+  function lxd_staticReadonly() {
+    if (!STATIC) return false;
+    LI.toast('静态演示环境：仅只读展示，请在本机运行 node server.js（8311）后操作');
+    return true;
+  }
+
+  // 加载轮播列表（静态演示读取本地 banners.json）
+  function lxd_loadBanners() {
+    if (STATIC) {
+      LI.fetchData('banners.json').then(function (list) {
+        lxd_renderBanners((list || []).map(function (b, i) {
+          return { id: b.id, img: b.img, title: b.title, sub: b.sub, link: b.link, sort: i + 1, active: 1 };
+        }));
+      });
+      return;
+    }
+    LI.request('/admin/banners/list').then(function (data) { lxd_renderBanners(data.list || []); }).catch(handleError);
+  }
+
+  // 渲染轮播表格并绑定编辑 / 删除
+  function lxd_renderBanners(list) {
+    var body = document.getElementById('liBannerBody');
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="8" class="li-admin-empty">暂无轮播</td></tr>';
+      return;
+    }
+    body.innerHTML = list.map(function (b) {
+      return '<tr>' +
+        '<td>' + b.id + '</td>' +
+        '<td><img class="li-admin-thumb" src="' + LI.imgUrl(b.img) + '" alt="轮播图"></td>' +
+        '<td class="li-cell-name" title="' + esc(b.title) + '">' + esc(b.title) + '</td>' +
+        '<td class="li-cell-name" title="' + esc(b.sub) + '">' + esc(b.sub) + '</td>' +
+        '<td class="li-cell-name" title="' + esc(b.link) + '">' + esc(b.link) + '</td>' +
+        '<td>' + (b.sort || 0) + '</td>' +
+        '<td>' + lxd_activeChip(b.active) + '</td>' +
+        '<td><span class="li-op">' +
+          '<button class="li-mini-btn" data-edit-banner="' + b.id + '">编辑</button>' +
+          '<button class="li-mini-btn li-danger" data-del-banner="' + b.id + '">删除</button>' +
+        '</span></td>' +
+      '</tr>';
+    }).join('');
+    body.querySelectorAll('[data-edit-banner]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (lxd_staticReadonly()) return;
+        var hit = list.find(function (x) { return String(x.id) === btn.dataset.editBanner; });
+        if (hit) lxd_openBannerModal(hit);
+      });
+    });
+    body.querySelectorAll('[data-del-banner]').forEach(function (btn) {
+      btn.addEventListener('click', function () { lxd_removeBanner(btn.dataset.delBanner); });
+    });
+  }
+
+  // 打开轮播新增 / 编辑弹窗（图片复用现有上传控件）
+  function lxd_openBannerModal(banner) {
+    var fields = [
+      { key: 'img', label: '轮播图片', type: 'image', placeholder: '上传后自动生成，如 uploads/b123.jpg' },
+      { key: 'title', label: '标题', placeholder: '如 原木客厅 · 自然留白' },
+      { key: 'sub', label: '副标题', placeholder: '如 北美FAS级橡木，纯实木无贴皮' },
+      { key: 'link', label: '跳转链接', placeholder: '如 list.html?cat=living' },
+      { key: 'sort', label: '排序（越小越靠前）', type: 'number' },
+      { key: 'active', label: '状态', type: 'select', options: lxd_activeOptions() }
+    ];
+    var values = banner || { sort: 0, active: 1 };
+    openModal(banner ? '编辑轮播 #' + banner.id : '新增轮播', fields, values, function (payload) {
+      payload.sort = Number(payload.sort) || 0;
+      payload.active = Number(payload.active);
+      var req = banner
+        ? LI.request('/admin/banners/' + banner.id, { method: 'PUT', body: payload })
+        : LI.request('/admin/banners/add', { method: 'POST', body: payload });
+      req.then(function () {
+        closeModal();
+        LI.toast('轮播已保存');
+        lxd_loadBanners();
+      }).catch(handleError);
+    });
+  }
+
+  // 删除轮播并刷新列表
+  function lxd_removeBanner(id) {
+    if (lxd_staticReadonly()) return;
+    if (!confirm('确定删除轮播 #' + id + ' 吗？')) return;
+    LI.request('/admin/banners/' + id, { method: 'DELETE' }).then(function () {
+      LI.toast('已删除');
+      lxd_loadBanners();
+    }).catch(handleError);
+  }
+
+  // 加载活动列表（静态演示读取本地 activities.json）
+  function lxd_loadActivities() {
+    if (STATIC) {
+      LI.fetchData('activities.json').then(function (list) { lxd_renderActivities(list || []); });
+      return;
+    }
+    LI.request('/admin/activities/list').then(function (data) { lxd_renderActivities(data.list || []); }).catch(handleError);
+  }
+
+  // 渲染活动表格并绑定编辑 / 删除
+  function lxd_renderActivities(list) {
+    var body = document.getElementById('liActivityBody');
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="9" class="li-admin-empty">暂无活动</td></tr>';
+      return;
+    }
+    body.innerHTML = list.map(function (a) {
+      return '<tr>' +
+        '<td>' + a.id + '</td>' +
+        '<td>' + esc(a.section) + '</td>' +
+        '<td class="li-cell-name" title="' + esc(a.tag) + '">' + esc(a.tag) + '</td>' +
+        '<td class="li-cell-name" title="' + esc(a.save) + '">' + esc(a.save) + '</td>' +
+        '<td>¥' + (a.price || 0) + '</td>' +
+        '<td>' + (a.pid || '-') + '</td>' +
+        '<td>' + (a.sort || 0) + '</td>' +
+        '<td>' + lxd_activeChip(a.active) + '</td>' +
+        '<td><span class="li-op">' +
+          '<button class="li-mini-btn" data-edit-activity="' + a.id + '">编辑</button>' +
+          '<button class="li-mini-btn li-danger" data-del-activity="' + a.id + '">删除</button>' +
+        '</span></td>' +
+      '</tr>';
+    }).join('');
+    body.querySelectorAll('[data-edit-activity]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (lxd_staticReadonly()) return;
+        var hit = list.find(function (x) { return String(x.id) === btn.dataset.editActivity; });
+        if (hit) lxd_openActivityModal(hit);
+      });
+    });
+    body.querySelectorAll('[data-del-activity]').forEach(function (btn) {
+      btn.addEventListener('click', function () { lxd_removeActivity(btn.dataset.delActivity); });
+    });
+  }
+
+  // 打开活动新增 / 编辑弹窗
+  function lxd_openActivityModal(activity) {
+    var fields = [
+      { key: 'section', label: '所属分区', type: 'select', options: [{ value: '01', label: '01 限时折上叠' }, { value: '02', label: '02 全店叠着省' }] },
+      { key: 'tag', label: '活动标签', placeholder: '如实木床热卖TOP1' },
+      { key: 'save', label: '立省文案', placeholder: '如 付款立省699元' },
+      { key: 'price', label: '到手价（元）', type: 'number' },
+      { key: 'pid', label: '关联商品ID（可空）', type: 'number', placeholder: '对应商品表中的商品 ID' },
+      { key: 'sort', label: '排序（越小越靠前）', type: 'number' },
+      { key: 'active', label: '状态', type: 'select', options: lxd_activeOptions() }
+    ];
+    var values = activity || { section: '01', price: 0, sort: 0, active: 1 };
+    openModal(activity ? '编辑活动 #' + activity.id : '新增活动', fields, values, function (payload) {
+      payload.price = Number(payload.price) || 0;
+      payload.sort = Number(payload.sort) || 0;
+      payload.active = Number(payload.active);
+      var req = activity
+        ? LI.request('/admin/activities/' + activity.id, { method: 'PUT', body: payload })
+        : LI.request('/admin/activities/add', { method: 'POST', body: payload });
+      req.then(function () {
+        closeModal();
+        LI.toast('活动已保存');
+        lxd_loadActivities();
+      }).catch(handleError);
+    });
+  }
+
+  // 删除活动并刷新列表（不物理删除关联商品）
+  function lxd_removeActivity(id) {
+    if (lxd_staticReadonly()) return;
+    if (!confirm('确定删除活动 #' + id + ' 吗？')) return;
+    LI.request('/admin/activities/' + id, { method: 'DELETE' }).then(function () {
+      LI.toast('已删除');
+      lxd_loadActivities();
+    }).catch(handleError);
+  }
+
+  // 加载优惠券列表（静态演示读取本地 coupons.json）
+  function lxd_loadCoupons() {
+    if (STATIC) {
+      LI.fetchData('coupons.json').then(function (list) { lxd_renderCoupons(list || []); });
+      return;
+    }
+    LI.request('/admin/coupons/list').then(function (data) { lxd_renderCoupons(data.list || []); }).catch(handleError);
+  }
+
+  // 渲染优惠券表格并绑定编辑 / 删除
+  function lxd_renderCoupons(list) {
+    var body = document.getElementById('liCouponBody');
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="7" class="li-admin-empty">暂无优惠券</td></tr>';
+      return;
+    }
+    body.innerHTML = list.map(function (c) {
+      return '<tr>' +
+        '<td>' + c.id + '</td>' +
+        '<td>' + (c.group === 'full' ? '满额消费券' : '店铺立减券') + '</td>' +
+        '<td>¥' + (c.amount || 0) + '</td>' +
+        '<td>' + (c.cond ? esc(c.cond) : '-') + '</td>' +
+        '<td>' + (c.sort || 0) + '</td>' +
+        '<td>' + lxd_activeChip(c.active) + '</td>' +
+        '<td><span class="li-op">' +
+          '<button class="li-mini-btn" data-edit-coupon="' + c.id + '">编辑</button>' +
+          '<button class="li-mini-btn li-danger" data-del-coupon="' + c.id + '">删除</button>' +
+        '</span></td>' +
+      '</tr>';
+    }).join('');
+    body.querySelectorAll('[data-edit-coupon]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (lxd_staticReadonly()) return;
+        var hit = list.find(function (x) { return String(x.id) === btn.dataset.editCoupon; });
+        if (hit) lxd_openCouponModal(hit);
+      });
+    });
+    body.querySelectorAll('[data-del-coupon]').forEach(function (btn) {
+      btn.addEventListener('click', function () { lxd_removeCoupon(btn.dataset.delCoupon); });
+    });
+  }
+
+  // 打开优惠券新增 / 编辑弹窗
+  function lxd_openCouponModal(coupon) {
+    var fields = [
+      { key: 'group', label: '券分组', type: 'select', options: [{ value: 'shop', label: '店铺立减券' }, { value: 'full', label: '满额消费券' }] },
+      { key: 'amount', label: '优惠金额（元）', type: 'number' },
+      { key: 'cond', label: '使用门槛', placeholder: '如 满3500元减；满额券可留空' },
+      { key: 'sort', label: '排序（越小越靠前）', type: 'number' },
+      { key: 'active', label: '状态', type: 'select', options: lxd_activeOptions() }
+    ];
+    var values = coupon || { group: 'shop', amount: 0, sort: 0, active: 1 };
+    openModal(coupon ? '编辑优惠券 #' + coupon.id : '新增优惠券', fields, values, function (payload) {
+      payload.amount = Number(payload.amount) || 0;
+      payload.sort = Number(payload.sort) || 0;
+      payload.active = Number(payload.active);
+      var req = coupon
+        ? LI.request('/admin/coupons/' + coupon.id, { method: 'PUT', body: payload })
+        : LI.request('/admin/coupons/add', { method: 'POST', body: payload });
+      req.then(function () {
+        closeModal();
+        LI.toast('优惠券已保存');
+        lxd_loadCoupons();
+      }).catch(handleError);
+    });
+  }
+
+  // 删除优惠券并刷新列表
+  function lxd_removeCoupon(id) {
+    if (lxd_staticReadonly()) return;
+    if (!confirm('确定删除优惠券 #' + id + ' 吗？')) return;
+    LI.request('/admin/coupons/' + id, { method: 'DELETE' }).then(function () {
+      LI.toast('已删除');
+      lxd_loadCoupons();
+    }).catch(handleError);
+  }
+
+  // 加载评价列表（静态演示读取本地 reviews.json）
+  function lxd_loadReviews() {
+    if (STATIC) {
+      LI.fetchData('reviews.json').then(function (list) {
+        lxd_renderReviews((list || []).map(function (r, i) {
+          return { id: r.id, user: r.user, product: r.product, rate: r.rate, text: r.text, time: r.time, sort: i + 1, active: 1 };
+        }));
+      });
+      return;
+    }
+    LI.request('/admin/reviews/list').then(function (data) { lxd_renderReviews(data.list || []); }).catch(handleError);
+  }
+
+  // 渲染评价表格并绑定编辑 / 删除
+  function lxd_renderReviews(list) {
+    var body = document.getElementById('liReviewBody');
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="9" class="li-admin-empty">暂无评价</td></tr>';
+      return;
+    }
+    body.innerHTML = list.map(function (r) {
+      return '<tr>' +
+        '<td>' + r.id + '</td>' +
+        '<td>' + esc(r.user) + '</td>' +
+        '<td class="li-cell-name" title="' + esc(r.product) + '">' + esc(r.product) + '</td>' +
+        '<td>' + (r.rate || 0) + ' 星</td>' +
+        '<td class="li-cell-name" title="' + esc(r.text) + '">' + esc(r.text) + '</td>' +
+        '<td style="white-space:nowrap">' + esc(r.time) + '</td>' +
+        '<td>' + (r.sort || 0) + '</td>' +
+        '<td>' + lxd_activeChip(r.active) + '</td>' +
+        '<td><span class="li-op">' +
+          '<button class="li-mini-btn" data-edit-review="' + r.id + '">编辑</button>' +
+          '<button class="li-mini-btn li-danger" data-del-review="' + r.id + '">删除</button>' +
+        '</span></td>' +
+      '</tr>';
+    }).join('');
+    body.querySelectorAll('[data-edit-review]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (lxd_staticReadonly()) return;
+        var hit = list.find(function (x) { return String(x.id) === btn.dataset.editReview; });
+        if (hit) lxd_openReviewModal(hit);
+      });
+    });
+    body.querySelectorAll('[data-del-review]').forEach(function (btn) {
+      btn.addEventListener('click', function () { lxd_removeReview(btn.dataset.delReview); });
+    });
+  }
+
+  // 打开评价新增 / 编辑弹窗
+  function lxd_openReviewModal(review) {
+    var fields = [
+      { key: 'user', label: '用户昵称', placeholder: '如 木木家的小屋' },
+      { key: 'product', label: '评价商品', placeholder: '如 云朵现代简约沙发' },
+      { key: 'rate', label: '评分（1-5）', type: 'number' },
+      { key: 'text', label: '评价内容', type: 'textarea' },
+      { key: 'time', label: '评价时间', placeholder: '如 2026-09-18' },
+      { key: 'sort', label: '排序（越小越靠前）', type: 'number' },
+      { key: 'active', label: '状态', type: 'select', options: lxd_activeOptions() }
+    ];
+    var values = review || { rate: 5, sort: 0, active: 1 };
+    openModal(review ? '编辑评价 #' + review.id : '新增评价', fields, values, function (payload) {
+      payload.rate = Number(payload.rate) || 5;
+      payload.sort = Number(payload.sort) || 0;
+      payload.active = Number(payload.active);
+      var req = review
+        ? LI.request('/admin/reviews/' + review.id, { method: 'PUT', body: payload })
+        : LI.request('/admin/reviews/add', { method: 'POST', body: payload });
+      req.then(function () {
+        closeModal();
+        LI.toast('评价已保存');
+        lxd_loadReviews();
+      }).catch(handleError);
+    });
+  }
+
+  // 删除评价并刷新列表
+  function lxd_removeReview(id) {
+    if (lxd_staticReadonly()) return;
+    if (!confirm('确定删除评价 #' + id + ' 吗？')) return;
+    LI.request('/admin/reviews/' + id, { method: 'DELETE' }).then(function () {
+      LI.toast('已删除');
+      lxd_loadReviews();
+    }).catch(handleError);
+  }
+
   /* ---------- 页面初始化与事件绑定 ---------- */
 
   // 切换后台一级 Tab 并按需加载数据
@@ -698,13 +1154,17 @@
     document.querySelectorAll('.li-admin-tab').forEach(function (b) {
       b.classList.toggle('li-on', b.dataset.tab === name);
     });
-    ['dash', 'product', 'category', 'order'].forEach(function (k) {
+    ['dash', 'product', 'category', 'order', 'banner', 'activity', 'coupon', 'review'].forEach(function (k) {
       document.getElementById('liTab-' + k).classList.toggle('li-hidden', k !== name);
     });
     if (name === 'dash') { loadOverview(); }
     if (name === 'product') { loadCategories(loadProducts); }
     if (name === 'category') { loadCategories(); }
     if (name === 'order') { loadOrders(); }
+    if (name === 'banner') { lxd_loadBanners(); }
+    if (name === 'activity') { lxd_loadActivities(); }
+    if (name === 'coupon') { lxd_loadCoupons(); }
+    if (name === 'review') { lxd_loadReviews(); }
   }
 
   // 绑定顶部、工具条与弹窗事件
@@ -773,6 +1233,24 @@
     });
     document.getElementById('liOrderKw').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') document.getElementById('liOrderSearch').click();
+    });
+
+    // 轮播 / 活动 / 优惠券 / 评价
+    document.getElementById('liAddBanner').addEventListener('click', function () {
+      if (lxd_staticReadonly()) return;
+      lxd_openBannerModal(null);
+    });
+    document.getElementById('liAddActivity').addEventListener('click', function () {
+      if (lxd_staticReadonly()) return;
+      lxd_openActivityModal(null);
+    });
+    document.getElementById('liAddCoupon').addEventListener('click', function () {
+      if (lxd_staticReadonly()) return;
+      lxd_openCouponModal(null);
+    });
+    document.getElementById('liAddReview').addEventListener('click', function () {
+      if (lxd_staticReadonly()) return;
+      lxd_openReviewModal(null);
     });
 
     // 弹窗

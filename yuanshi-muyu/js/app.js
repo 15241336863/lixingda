@@ -176,6 +176,20 @@ LI.getProductDetail = async function (id) {
   }
 };
 
+/* ---------- 首页活动区商品：优先接口（数据库），失败回退本地 JSON ---------- */
+LI.getPromo = async function () {
+  try {
+    const data = await LI.request('/products/promo');
+    return data.list || [];
+  } catch (e) {
+    console.error('[LI.getPromo] 接口不可用，回退本地 JSON：' + e.message);
+    const all = await LI.fetchData('products.json');
+    return ['p201', 'p205', 'p103'].map(function (id) {
+      return all.find(function (p) { return String(p.id) === id; });
+    }).filter(Boolean);
+  }
+};
+
 /* ---------- 分类列表：优先接口，失败回退本地 JSON ---------- */
 LI.getCategories = async function () {
   try {
@@ -187,10 +201,48 @@ LI.getCategories = async function () {
   }
 };
 
-// 轮播图仍读取本地 JSON
-LI.getBanners = () => LI.fetchData('banners.json');
-// 评价仍读取本地 JSON
-LI.getReviews = () => LI.fetchData('reviews.json');
+/* ---------- 首页轮播：优先接口，失败回退 data/banners.json ---------- */
+LI.getBanners = async function () {
+  try {
+    return await LI.request('/banners/list');
+  } catch (e) {
+    console.error('[LI.getBanners] 接口不可用，回退本地 JSON：' + e.message);
+    return LI.fetchData('banners.json');
+  }
+};
+
+/* ---------- 首页 01 活动区：优先接口，失败回退 data/activities.json ---------- */
+LI.getActivities = async function () {
+  try {
+    return await LI.request('/activities/list');
+  } catch (e) {
+    console.error('[LI.getActivities] 接口不可用，回退本地 JSON：' + e.message);
+    return LI.fetchData('activities.json');
+  }
+};
+
+/* ---------- 优惠券：优先接口，失败回退 data/coupons.json ---------- */
+LI.getCoupons = async function () {
+  try {
+    return await LI.request('/coupons/list');
+  } catch (e) {
+    console.error('[LI.getCoupons] 接口不可用，回退本地 JSON：' + e.message);
+    return LI.fetchData('coupons.json');
+  }
+};
+
+/* ---------- 用户口碑：优先接口，失败回退 data/reviews.json（支持 limit 条数） ---------- */
+LI.getReviews = async function (limit) {
+  try {
+    const q = limit ? '?limit=' + encodeURIComponent(limit) : '';
+    return await LI.request('/reviews/list' + q);
+  } catch (e) {
+    console.error('[LI.getReviews] 接口不可用，回退本地 JSON：' + e.message);
+    const list = await LI.fetchData('reviews.json');
+    return limit ? list.slice(0, Number(limit)) : list;
+  }
+};
+
 // 静态用户资料仍读取本地 JSON
 LI.getUser = () => LI.fetchData('user.json');
 
@@ -289,6 +341,16 @@ LI.flyHeart = function (el) {
   setTimeout(() => h.remove(), 850);
 };
 
+/* ---------- 通用：解析商品图片地址（兼容数据库存的文件名 / 相对路径 / 完整 URL） ---------- */
+LI.imgUrl = function (img) {
+  const s = String(img || '').trim();
+  if (!s) return 'img/products.png';
+  if (/^(https?:)?\/\//i.test(s) || s.indexOf('data:') === 0) return s;
+  if (s.charAt(0) === '/') return s;
+  if (s.indexOf('img/') === 0) return s;
+  return 'img/' + s;
+};
+
 /* ---------- 通用：渲染商品卡片 ---------- */
 LI.prodCard = function (p, i) {
   const favCls = LI.isFav(p.id) ? 'li-fav-on' : '';
@@ -296,7 +358,7 @@ LI.prodCard = function (p, i) {
   <article class="li-card" data-id="${p.id}">
     <a href="detail.html?id=${p.id}" class="li-img">
       ${p.tag ? `<span class="li-tag">${p.tag}</span>` : ''}
-      <img src="img/${p.img}" alt="${p.name}" loading="lazy">
+      <img src="${LI.imgUrl(p.img)}" alt="${p.name}" loading="lazy">
     </a>
     <div class="li-body">
       <a href="detail.html?id=${p.id}" class="li-name">${p.name}</a>
@@ -317,7 +379,7 @@ LI.listRow = function (p) {
   return `
   <a class="li-lrow" href="detail.html?id=${p.id}">
     <div class="li-imgbox">
-      <img src="img/${p.img}" alt="${p.name}" loading="lazy">
+      <img src="${LI.imgUrl(p.img)}" alt="${p.name}" loading="lazy">
       <span class="li-bigbadge">最热</span>
     </div>
     <div class="li-info">
@@ -511,6 +573,22 @@ LI._DB = {
     { "id": "b1", "img": "living-modern.jpg", "title": "原木客厅 · 自然留白", "sub": "北美FAS级橡木，纯实木无贴皮", "link": "list.html?cat=living" },
     { "id": "b2", "img": "bedroom-simple.jpg", "title": "静谧卧室 · 安稳入眠", "sub": "新西兰松木排骨架，环保水性漆", "link": "list.html?cat=bedroom" },
     { "id": "b3", "img": "dining-nordic.jpg", "title": "北欧餐厅 · 温润餐叙", "sub": "樱桃木色温润纹理，一桌一椅皆匠心", "link": "list.html?cat=dining" }
+  ],
+  'activities.json': [
+    { "id": 1, "section": "01", "tag": "实木床热卖TOP1", "save": "付款立省699元", "price": 1299, "pid": 6, "img": "bed-solid.png", "sort": 1, "active": 1 },
+    { "id": 2, "section": "01", "tag": "超高质价比", "save": "付款立省1556元", "price": 2599, "pid": 10, "img": "bedroom-simple.jpg", "sort": 2, "active": 1 },
+    { "id": 3, "section": "01", "tag": "新款真皮沙发", "save": "付款立省5371元", "price": 8698, "pid": 3, "img": "leather-sofa.jpg", "sort": 3, "active": 1 }
+  ],
+  'coupons.json': [
+    { "id": 1, "group": "shop", "amount": 50, "cond": "满3500元减", "sort": 1, "active": 1 },
+    { "id": 2, "group": "shop", "amount": 100, "cond": "满6000元减", "sort": 2, "active": 1 },
+    { "id": 3, "group": "shop", "amount": 200, "cond": "满10000元减", "sort": 3, "active": 1 },
+    { "id": 4, "group": "shop", "amount": 400, "cond": "满15000元减", "sort": 4, "active": 1 },
+    { "id": 5, "group": "shop", "amount": 800, "cond": "满25000元减", "sort": 5, "active": 1 },
+    { "id": 6, "group": "full", "amount": 150, "cond": "", "sort": 1, "active": 1 },
+    { "id": 7, "group": "full", "amount": 250, "cond": "", "sort": 2, "active": 1 },
+    { "id": 8, "group": "full", "amount": 300, "cond": "", "sort": 3, "active": 1 },
+    { "id": 9, "group": "full", "amount": 600, "cond": "", "sort": 4, "active": 1 }
   ],
   'products.json': [
     { "id": "p101", "cat": "living", "name": "云朵现代简约沙发", "sub": "北美橡木框架·布艺软包", "img": "sofa-modern.png", "price": 3299, "old": 4299, "sales": 1832, "stock": 86, "rate": 4.9, "tag": "热卖", "desc": "高回弹海绵坐感，可拆洗布艺面料，扶手圆润包边，适合中小户型客厅。" },

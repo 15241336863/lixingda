@@ -1,0 +1,15 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": [
+    { "id": 1, "group": "shop", "amount": 50, "cond": "满3500元减", "sort": 1, "active": 1 },
+    { "id": 2, "group": "shop", "amount": 100, "cond": "满6000元减", "sort": 2, "active": 1 },
+    { "id": 3, "group": "shop", "amount": 200, "cond": "满10000元减", "sort": 3, "active": 1 },
+    { "id": 4, "group": "shop", "amount": 400, "cond": "满15000元减", "sort": 4, "active": 1 },
+    { "id": 5, "group": "shop", "amount": 800, "cond": "满25000元减", "sort": 5, "active": 1 },
+    { "id": 6, "group": "full", "amount": 150, "cond": "", "sort": 1, "active": 1 },
+    { "id": 7, "group": "full", "amount": 250, "cond": "", "sort": 2, "active": 1 },
+    { "id": 8, "group": "full", "amount": 300, "cond": "", "sort": 3, "active": 1 },
+    { "id": 9, "group": "full", "amount": 600, "cond": "", "sort": 4, "active": 1 }
+  ]
+}

@@ -54,6 +54,43 @@ function lxd_initSchema() {
       lxd_nickname TEXT DEFAULT '',
       lxd_created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS lxd_banners (
+      lxd_id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lxd_img TEXT NOT NULL DEFAULT '',
+      lxd_title TEXT DEFAULT '',
+      lxd_sub TEXT DEFAULT '',
+      lxd_link TEXT DEFAULT '',
+      lxd_sort INTEGER NOT NULL DEFAULT 0,
+      lxd_active INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE IF NOT EXISTS lxd_activities (
+      lxd_id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lxd_section TEXT NOT NULL DEFAULT '01',
+      lxd_tag TEXT DEFAULT '',
+      lxd_save TEXT DEFAULT '',
+      lxd_price INTEGER NOT NULL DEFAULT 0,
+      lxd_pid INTEGER,
+      lxd_sort INTEGER NOT NULL DEFAULT 0,
+      lxd_active INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE IF NOT EXISTS lxd_coupons (
+      lxd_id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lxd_group_key TEXT NOT NULL DEFAULT 'shop',
+      lxd_amount INTEGER NOT NULL DEFAULT 0,
+      lxd_cond TEXT DEFAULT '',
+      lxd_sort INTEGER NOT NULL DEFAULT 0,
+      lxd_active INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE IF NOT EXISTS lxd_reviews (
+      lxd_id INTEGER PRIMARY KEY AUTOINCREMENT,
+      lxd_user TEXT DEFAULT '',
+      lxd_product TEXT DEFAULT '',
+      lxd_rate INTEGER NOT NULL DEFAULT 5,
+      lxd_text TEXT DEFAULT '',
+      lxd_time TEXT DEFAULT '',
+      lxd_sort INTEGER NOT NULL DEFAULT 0,
+      lxd_active INTEGER NOT NULL DEFAULT 1
+    );
   `);
   console.log('[lxd_db] 数据表初始化完成：' + lxd_db_file);
 }
@@ -144,6 +181,94 @@ function lxd_seedOrders() {
   console.log('[lxd_db] 订单种子数据导入完成：13 条');
 }
 
+// 导入首页轮播种子数据（3 条启用 + 5 条停用，仅当表为空时执行）
+function lxd_seedBanners() {
+  const row = lxd_db.prepare('SELECT COUNT(*) AS n FROM lxd_banners').get();
+  if (row.n > 0) return;
+  const list = lxd_readSeed('banners.json');
+  const stmt = lxd_db.prepare(
+    'INSERT INTO lxd_banners (lxd_img, lxd_title, lxd_sub, lxd_link, lxd_sort, lxd_active) VALUES (?, ?, ?, ?, ?, ?)'
+  );
+  lxd_db.exec('BEGIN');
+  list.forEach(function (b, i) {
+    stmt.run(b.img, b.title, b.sub, b.link, i + 1, 1);
+  });
+  // 5 条停用占位，便于后台演示启用 / 停用
+  const offs = [
+    ['living-modern.jpg', '原木单椅 · 午后小憩', '白橡木框架，棉麻软包', 'list.html?cat=living'],
+    ['bedroom-simple.jpg', '卧室收纳 · 井然有序', '三门实木衣柜，大容量分层', 'list.html?cat=bedroom'],
+    ['dining-nordic.jpg', '团圆餐叙 · 一桌四椅', '樱桃木色，温润雅致', 'list.html?cat=dining'],
+    ['office-modern.jpg', '居家办公 · 静谧书房', '电动升降桌，久坐更健康', 'list.html?cat=office'],
+    ['hero.jpg', '季节焕新 · 限时特惠', '全场实木家具限时7折', 'list.html?sort=hot']
+  ];
+  offs.forEach(function (b, i) {
+    stmt.run(b[0], b[1], b[2], b[3], i + 4, 0);
+  });
+  lxd_db.exec('COMMIT');
+  console.log('[lxd_db] 轮播种子数据导入完成：8 条（启用 3 条）');
+}
+
+// 导入首页 01 活动区种子数据（3 条启用 + 5 条停用，仅当表为空时执行）
+function lxd_seedActivities() {
+  const row = lxd_db.prepare('SELECT COUNT(*) AS n FROM lxd_activities').get();
+  if (row.n > 0) return;
+  const stmt = lxd_db.prepare(
+    'INSERT INTO lxd_activities (lxd_section, lxd_tag, lxd_save, lxd_price, lxd_pid, lxd_sort, lxd_active) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  );
+  lxd_db.exec('BEGIN');
+  // 与首页当前展示完全一致的活动商品（pid 对应 lxd_products 主键）
+  const list = [
+    ['01', '实木床热卖TOP1', '付款立省699元', 1299, 6],
+    ['01', '超高质价比', '付款立省1556元', 2599, 10],
+    ['01', '新款真皮沙发', '付款立省5371元', 8698, 3]
+  ];
+  list.forEach(function (a, i) {
+    stmt.run(a[0], a[1], a[2], a[3], a[4], i + 1, 1);
+  });
+  // 5 条停用占位，便于后台演示启用 / 停用
+  for (let i = 0; i < 5; i++) {
+    stmt.run('01', '备选活动 ' + (i + 1), '付款立省' + (100 + i) + '元', 999 + i * 500, null, i + 4, 0);
+  }
+  lxd_db.exec('COMMIT');
+  console.log('[lxd_db] 活动种子数据导入完成：8 条（启用 3 条）');
+}
+
+// 导入优惠券种子数据（店铺立减券 5 张 + 满额消费券 4 张，仅当表为空时执行）
+function lxd_seedCoupons() {
+  const row = lxd_db.prepare('SELECT COUNT(*) AS n FROM lxd_coupons').get();
+  if (row.n > 0) return;
+  const stmt = lxd_db.prepare(
+    'INSERT INTO lxd_coupons (lxd_group_key, lxd_amount, lxd_cond, lxd_sort, lxd_active) VALUES (?, ?, ?, ?, ?)'
+  );
+  lxd_db.exec('BEGIN');
+  const shop = [[50, '满3500元减'], [100, '满6000元减'], [200, '满10000元减'], [400, '满15000元减'], [800, '满25000元减']];
+  shop.forEach(function (c, i) {
+    stmt.run('shop', c[0], c[1], i + 1, 1);
+  });
+  const full = [150, 250, 300, 600];
+  full.forEach(function (amount, i) {
+    stmt.run('full', amount, '', i + 1, 1);
+  });
+  lxd_db.exec('COMMIT');
+  console.log('[lxd_db] 优惠券种子数据导入完成：9 条');
+}
+
+// 导入用户口碑种子数据（取真实评价前 8 条，仅当表为空时执行）
+function lxd_seedReviews() {
+  const row = lxd_db.prepare('SELECT COUNT(*) AS n FROM lxd_reviews').get();
+  if (row.n > 0) return;
+  const list = lxd_readSeed('reviews.json').slice(0, 8);
+  const stmt = lxd_db.prepare(
+    'INSERT INTO lxd_reviews (lxd_user, lxd_product, lxd_rate, lxd_text, lxd_time, lxd_sort, lxd_active) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  );
+  lxd_db.exec('BEGIN');
+  list.forEach(function (r, i) {
+    stmt.run(r.user, r.product, Number(r.rate) || 5, r.text, r.time, i + 1, 1);
+  });
+  lxd_db.exec('COMMIT');
+  console.log('[lxd_db] 评价种子数据导入完成：' + list.length + ' 条');
+}
+
 // 创建默认管理员账号 lixingda / 123456（已存在则跳过）
 function lxd_seedUsers() {
   const exists = lxd_db.prepare('SELECT lxd_id FROM lxd_users WHERE lxd_username = ?').get('lixingda');
@@ -162,6 +287,10 @@ function lxd_init() {
   lxd_seedCategories();
   lxd_seedProducts();
   lxd_seedOrders();
+  lxd_seedBanners();
+  lxd_seedActivities();
+  lxd_seedCoupons();
+  lxd_seedReviews();
   lxd_seedUsers();
 }
 

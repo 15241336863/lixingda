@@ -39,38 +39,7 @@
     <!-- 活动 01：限时折上叠（对标源氏木语小程序首页） -->
     <section class="li-act">
       <h2 class="li-act-title"><span>01.</span>限时7折叠享满减+返现</h2>
-      <div class="li-act-prods">
-        <a class="li-act-prod" href="detail.html?id=p201">
-          <div class="li-act-pic">
-            <img src="img/bed-solid.png" alt="实木床热卖TOP1">
-            <span class="li-act-ptag">实木床热卖TOP1</span>
-          </div>
-          <div class="li-act-body">
-            <span class="li-act-save">付款立省699元</span>
-            <div class="li-act-price"><small>到手价¥</small><b>1299</b><i class="li-act-stamp">省</i></div>
-          </div>
-        </a>
-        <a class="li-act-prod" href="detail.html?id=p205">
-          <div class="li-act-pic">
-            <img src="img/bedroom-simple.jpg" alt="超高质价比">
-            <span class="li-act-ptag">超高质价比</span>
-          </div>
-          <div class="li-act-body">
-            <span class="li-act-save">付款立省1556元</span>
-            <div class="li-act-price"><small>到手价¥</small><b>2599</b><i class="li-act-stamp">省</i></div>
-          </div>
-        </a>
-        <a class="li-act-prod" href="detail.html?id=p103">
-          <div class="li-act-pic">
-            <img src="img/living-modern.jpg" alt="新款真皮沙发">
-            <span class="li-act-ptag">新款真皮沙发</span>
-          </div>
-          <div class="li-act-body">
-            <span class="li-act-save">付款立省5371元</span>
-            <div class="li-act-price"><small>到手价¥</small><b>8698</b><i class="li-act-stamp">省</i></div>
-          </div>
-        </a>
-      </div>
+      <div class="li-act-prods" id="liActProds"></div>
       <div class="li-act-foot">
         <span>店长补贴款</span>
         <a class="li-act-enter" href="list.html?sort=hot">进入专区 &gt;</a>
@@ -82,54 +51,14 @@
       <h2 class="li-act-title"><span>02.</span>全店叠着省 省把大的</h2>
       <div class="li-cpn-panel">
         <h3 class="li-cpn-title">店铺立减券</h3>
-        <div class="li-cpn-grid">
-          <button type="button" class="li-cpn" data-cpn="c50">
-            <span class="li-cpn-num"><i>¥</i>50<em class="li-cpn-flag">领</em></span>
-            <span class="li-cpn-sub">实付立减</span>
-            <span class="li-cpn-cond">满3500元减</span>
-          </button>
-          <button type="button" class="li-cpn" data-cpn="c100">
-            <span class="li-cpn-num"><i>¥</i>100<em class="li-cpn-flag">领</em></span>
-            <span class="li-cpn-sub">实付立减</span>
-            <span class="li-cpn-cond">满6000元减</span>
-          </button>
-          <button type="button" class="li-cpn" data-cpn="c200">
-            <span class="li-cpn-num"><i>¥</i>200<em class="li-cpn-flag">领</em></span>
-            <span class="li-cpn-sub">实付立减</span>
-            <span class="li-cpn-cond">满10000元减</span>
-          </button>
-        </div>
-        <div class="li-cpn-grid li-cpn-grid2">
-          <button type="button" class="li-cpn" data-cpn="c400">
-            <span class="li-cpn-num"><i>¥</i>400<em class="li-cpn-flag">领</em></span>
-            <span class="li-cpn-sub">实付立减</span>
-            <span class="li-cpn-cond">满15000元减</span>
-          </button>
-          <button type="button" class="li-cpn" data-cpn="c800">
-            <span class="li-cpn-num"><i>¥</i>800<em class="li-cpn-flag">领</em></span>
-            <span class="li-cpn-sub">实付立减</span>
-            <span class="li-cpn-cond">满25000元减</span>
-          </button>
-        </div>
+        <div class="li-cpn-grid" id="liCpnShop"></div>
+        <div class="li-cpn-grid li-cpn-grid2" id="liCpnShop2"></div>
         <div class="li-cpn-divider"></div>
         <div class="li-cpn-head">
           <h3 class="li-cpn-title">满额消费券</h3>
           <a class="li-cpn-more" href="coupon.html">点击这里&nbsp;领取更多消费券 &gt;</a>
         </div>
-        <div class="li-cpn-extra">
-          <button type="button" class="li-cpn li-cpn-gray" data-cpn="m150">
-            <span class="li-cpn-num"><i>¥</i>150<em class="li-cpn-flag">减</em></span>
-          </button>
-          <button type="button" class="li-cpn li-cpn-gray" data-cpn="m250">
-            <span class="li-cpn-num"><i>¥</i>250<em class="li-cpn-flag">减</em></span>
-          </button>
-          <button type="button" class="li-cpn li-cpn-gray" data-cpn="m300">
-            <span class="li-cpn-num"><i>¥</i>300<em class="li-cpn-flag">减</em></span>
-          </button>
-          <button type="button" class="li-cpn li-cpn-gray" data-cpn="m600">
-            <span class="li-cpn-num"><i>¥</i>600<em class="li-cpn-flag">减</em></span>
-          </button>
-        </div>
+        <div class="li-cpn-extra" id="liCpnFull"></div>
       </div>
     </section>
 
@@ -165,10 +94,11 @@
   const dots = document.getElementById('liDots');
   let cur = 0, timer = null;
 
-  // 1) 轮播数据（fetch）
+  // 1) 轮播数据：接口优先，失败回退 data/banners.json
   LI.getBanners().then(function (banners) {
+    if (!banners || !banners.length) return;
     track.innerHTML = banners.map(function (b) {
-      return '<div class="li-slide"><a href="' + b.link + '"><img src="img/' + b.img + '" alt="' + b.title + '">' +
+      return '<div class="li-slide"><a href="' + b.link + '"><img src="' + LI.imgUrl(b.img) + '" alt="' + b.title + '">' +
         '<div class="li-slide-cap"><h3>' + b.title + '</h3><p>' + b.sub + '</p></div></a></div>';
     }).join('');
     dots.innerHTML = banners.map(function (_, i) { return '<i class="' + (i === 0 ? 'on' : '') + '"></i>'; }).join('');
@@ -214,8 +144,54 @@
     console.error('[index.html] 推荐商品加载失败', err);
   });
 
-  // 4) 口碑评价（fetch）
-  LI.getReviews().then(function (revs) {
+  // 3.5) 01 活动区：由 activities 接口渲染，失败自动回退 data/activities.json
+  LI.getActivities().then(function (list) {
+    const lxd_acts = (list || []).filter(function (a) { return a.section === '01'; });
+    document.getElementById('liActProds').innerHTML = lxd_acts.map(function (a) {
+      return '<a class="li-act-prod" href="detail.html?id=' + (a.pid || '') + '">' +
+        '<div class="li-act-pic">' +
+          '<img src="' + LI.imgUrl(a.img) + '" alt="' + a.tag + '">' +
+          '<span class="li-act-ptag">' + a.tag + '</span>' +
+        '</div>' +
+        '<div class="li-act-body">' +
+          '<span class="li-act-save">' + a.save + '</span>' +
+          '<div class="li-act-price"><small>到手价¥</small><b>' + a.price + '</b><i class="li-act-stamp">省</i></div>' +
+        '</div>' +
+      '</a>';
+    }).join('');
+  }).catch(function (err) {
+    console.error('[index.html] 01 活动区加载失败', err);
+  });
+
+  // 3.6) 02 优惠券：店铺立减券 5 张 + 满额消费券 4 张，接口优先
+  LI.getCoupons().then(function (list) {
+    lxdRenderCoupons(list || []);
+    liRenderCoupons();
+  }).catch(function (err) {
+    console.error('[index.html] 优惠券加载失败', err);
+  });
+
+  // 生成单张券的按钮 HTML（group=full 时使用 gray 样式与「减」角标）
+  function lxdCouponBtn(c, gray) {
+    const key = (gray ? 'm' : 'c') + c.amount;
+    const cond = c.cond ? '<span class="li-cpn-cond">' + c.cond + '</span>' : '';
+    return '<button type="button" class="li-cpn' + (gray ? ' li-cpn-gray' : '') + '" data-cpn="' + key + '">' +
+      '<span class="li-cpn-num"><i>¥</i>' + c.amount + '<em class="li-cpn-flag">' + (gray ? '减' : '领') + '</em></span>' +
+      (gray ? '' : '<span class="li-cpn-sub">实付立减</span>') + cond +
+    '</button>';
+  }
+
+  // 按分组把优惠券渲染到对应容器，保持原有版式
+  function lxdRenderCoupons(list) {
+    const lxd_shop = list.filter(function (c) { return c.group === 'shop'; });
+    const lxd_full = list.filter(function (c) { return c.group === 'full'; });
+    document.getElementById('liCpnShop').innerHTML = lxd_shop.slice(0, 3).map(function (c) { return lxdCouponBtn(c, false); }).join('');
+    document.getElementById('liCpnShop2').innerHTML = lxd_shop.slice(3, 5).map(function (c) { return lxdCouponBtn(c, false); }).join('');
+    document.getElementById('liCpnFull').innerHTML = lxd_full.map(function (c) { return lxdCouponBtn(c, true); }).join('');
+  }
+
+  // 4) 口碑评价：接口优先，取前 3 条
+  LI.getReviews(3).then(function (revs) {
     document.getElementById('liReviews').innerHTML = revs.slice(0, 3).map(function (r) {
       const stars = '★★★★★'.slice(0, r.rate) + '☆☆☆☆☆'.slice(0, 5 - r.rate);
       return '<div class="li-card" style="padding:12px;margin-bottom:10px">' +
@@ -248,16 +224,16 @@
     });
   }
 
-  // 绑定券面点击：未领则写入 localStorage 并刷新，已领则提示不重复领取
-  document.querySelectorAll('.li-cpn[data-cpn]').forEach(function (el) {
-    el.addEventListener('click', function () {
-      const id = el.getAttribute('data-cpn');
-      const got = liLoadCoupons();
-      if (got.indexOf(id) > -1) { return; }
-      got.push(id);
-      try { localStorage.setItem('li_coupons', JSON.stringify(got)); } catch (e) {}
-      liRenderCoupons();
-    });
+  // 券面点击委托：未领则写入 localStorage 并刷新，已领则不重复领取
+  document.querySelector('.li-cpn-panel').addEventListener('click', function (e) {
+    const el = e.target.closest('.li-cpn[data-cpn]');
+    if (!el) return;
+    const id = el.getAttribute('data-cpn');
+    const got = liLoadCoupons();
+    if (got.indexOf(id) > -1) return;
+    got.push(id);
+    try { localStorage.setItem('li_coupons', JSON.stringify(got)); } catch (err) {}
+    liRenderCoupons();
   });
   liRenderCoupons();
 })();

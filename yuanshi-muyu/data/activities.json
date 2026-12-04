@@ -1,0 +1,9 @@
+{
+  "code": 0,
+  "message": "ok",
+  "data": [
+    { "id": 1, "section": "01", "tag": "实木床热卖TOP1", "save": "付款立省699元", "price": 1299, "pid": 6, "img": "bed-solid.png", "sort": 1, "active": 1 },
+    { "id": 2, "section": "01", "tag": "超高质价比", "save": "付款立省1556元", "price": 2599, "pid": 10, "img": "bedroom-simple.jpg", "sort": 2, "active": 1 },
+    { "id": 3, "section": "01", "tag": "新款真皮沙发", "save": "付款立省5371元", "price": 8698, "pid": 3, "img": "leather-sofa.jpg", "sort": 3, "active": 1 }
+  ]
+}

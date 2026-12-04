@@ -4,6 +4,9 @@
  */
 const express = require('express');
 const crypto = require('crypto');
+const path = require('path');
+const fs = require('fs');
+const multer = require('multer');
 const lxd_sqlite = require('../db/lxd_sqlite');
 
 const lxd_router = express.Router();
@@ -77,6 +80,60 @@ function lxd_mapOrder(row) {
     amount: row.lxd_amount,
     status: row.lxd_status,
     createdAt: row.lxd_created_at
+  };
+}
+
+// 把数据库轮播行转换为前端使用的字段结构
+function lxd_mapBanner(row) {
+  return {
+    id: row.lxd_id,
+    img: row.lxd_img,
+    title: row.lxd_title,
+    sub: row.lxd_sub,
+    link: row.lxd_link,
+    sort: row.lxd_sort,
+    active: row.lxd_active
+  };
+}
+
+// 把数据库活动行转换为前端使用的字段结构（img 来自关联商品）
+function lxd_mapActivity(row) {
+  return {
+    id: row.lxd_id,
+    section: row.lxd_section,
+    tag: row.lxd_tag,
+    save: row.lxd_save,
+    price: row.lxd_price,
+    pid: row.lxd_pid,
+    img: row.lxd_pimg || '',
+    sort: row.lxd_sort,
+    active: row.lxd_active
+  };
+}
+
+// 把数据库优惠券行转换为前端使用的字段结构（group 供前端分组渲染）
+function lxd_mapCoupon(row) {
+  return {
+    id: row.lxd_id,
+    group: row.lxd_group_key,
+    amount: row.lxd_amount,
+    cond: row.lxd_cond,
+    sort: row.lxd_sort,
+    active: row.lxd_active
+  };
+}
+
+// 把数据库评价行转换为前端使用的字段结构
+function lxd_mapReview(row) {
+  return {
+    id: row.lxd_id,
+    user: row.lxd_user,
+    product: row.lxd_product,
+    rate: row.lxd_rate,
+    text: row.lxd_text,
+    time: row.lxd_time,
+    sort: row.lxd_sort,
+    active: row.lxd_active
   };
 }
 
@@ -183,6 +240,16 @@ lxd_router.get('/products/detail', function (req, res) {
   lxd_ok(res, lxd_mapProduct(row));
 });
 
+// GET /api/products/promo：首页活动区商品（图片与价格全部来自数据库，可在后台替换）
+lxd_router.get('/products/promo', function (req, res) {
+  const ids = [6, 10, 3];
+  const list = ids.map(function (id) {
+    const row = lxd_db.prepare('SELECT * FROM lxd_products WHERE lxd_id = ?').get(id);
+    return lxd_mapProduct(row);
+  }).filter(Boolean);
+  lxd_ok(res, { list: list });
+});
+
 // GET /api/categories/list：分类列表（含商品数量）
 lxd_router.get('/categories/list', function (req, res) {
   const rows = lxd_db.prepare(
@@ -195,6 +262,44 @@ lxd_router.get('/categories/list', function (req, res) {
     return item;
   });
   lxd_ok(res, { total: list.length, list: list, page: 1, size: list.length });
+});
+
+/* ==================== 前台首页：轮播 / 活动 / 优惠券 / 评价 ==================== */
+
+// GET /api/banners/list：首页轮播（仅启用，按 sort 升序）
+lxd_router.get('/banners/list', function (req, res) {
+  const rows = lxd_db.prepare(
+    'SELECT * FROM lxd_banners WHERE lxd_active = 1 ORDER BY lxd_sort ASC, lxd_id ASC'
+  ).all();
+  lxd_ok(res, rows.map(lxd_mapBanner));
+});
+
+// GET /api/activities/list：首页 01 活动区（仅启用，关联商品表补图片）
+lxd_router.get('/activities/list', function (req, res) {
+  const rows = lxd_db.prepare(
+    'SELECT a.*, p.lxd_img AS lxd_pimg FROM lxd_activities a ' +
+    'LEFT JOIN lxd_products p ON p.lxd_id = a.lxd_pid ' +
+    'WHERE a.lxd_active = 1 ORDER BY a.lxd_section ASC, a.lxd_sort ASC, a.lxd_id ASC'
+  ).all();
+  lxd_ok(res, rows.map(lxd_mapActivity));
+});
+
+// GET /api/coupons/list：优惠券（仅启用，按分组与 sort 升序）
+lxd_router.get('/coupons/list', function (req, res) {
+  const rows = lxd_db.prepare(
+    'SELECT * FROM lxd_coupons WHERE lxd_active = 1 ORDER BY lxd_group_key ASC, lxd_sort ASC, lxd_id ASC'
+  ).all();
+  lxd_ok(res, rows.map(lxd_mapCoupon));
+});
+
+// GET /api/reviews/list：用户口碑（仅启用，支持 limit 限制条数）
+lxd_router.get('/reviews/list', function (req, res) {
+  const limit = parseInt(req.query.limit, 10);
+  let sql = 'SELECT * FROM lxd_reviews WHERE lxd_active = 1 ORDER BY lxd_sort ASC, lxd_id ASC';
+  const args = [];
+  if (limit && limit > 0) { sql += ' LIMIT ?'; args.push(limit); }
+  const rows = lxd_db.prepare(sql).all(...args);
+  lxd_ok(res, rows.map(lxd_mapReview));
 });
 
 /* ==================== 用户注册 / 登录 ==================== */
@@ -240,6 +345,39 @@ lxd_router.post('/user/login', function (req, res) {
   const user = { id: row.lxd_id, username: row.lxd_username, nickname: row.lxd_nickname, createdAt: row.lxd_created_at };
   console.log('[lxd_api] 用户登录成功：' + username);
   lxd_ok(res, { token: token, user: user }, '登录成功');
+});
+
+/* ==================== 后台：商品图片上传 ==================== */
+
+// 上传目录：frontend 静态资源 img/uploads，服务启动时自动创建
+const lxd_img_dir = path.join(__dirname, '..', '..', 'img', 'uploads');
+if (!fs.existsSync(lxd_img_dir)) { fs.mkdirSync(lxd_img_dir, { recursive: true }); }
+
+const lxd_img_storage = multer.diskStorage({
+  destination: function (req, file, cb) { cb(null, lxd_img_dir); },
+  filename: function (req, file, cb) {
+    const ext = (path.extname(file.originalname) || '.jpg').toLowerCase();
+    cb(null, 'p' + Date.now() + '_' + Math.random().toString(36).slice(2, 8) + ext);
+  }
+});
+
+const lxd_img_upload = multer({
+  storage: lxd_img_storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: function (req, file, cb) {
+    if (/^image\//i.test(file.mimetype)) return cb(null, true);
+    cb(new Error('仅支持图片文件（jpg / png / webp / gif）'));
+  }
+});
+
+// POST /api/admin/upload/image：上传商品图片，返回可写入 lxd_img 的相对路径
+lxd_router.post('/admin/upload/image', lxd_auth, function (req, res) {
+  lxd_img_upload.single('file')(req, res, function (err) {
+    if (err) return lxd_fail(res, 400, err.message || '图片上传失败');
+    if (!req.file) return lxd_fail(res, 400, '请先选择图片');
+    const rel = 'uploads/' + req.file.filename;
+    lxd_ok(res, { img: rel, url: '/img/' + rel }, '上传成功');
+  });
 });
 
 /* ==================== 后台：商品管理 ==================== */
@@ -422,6 +560,230 @@ lxd_router.delete('/admin/orders/:id', lxd_auth, function (req, res) {
   const id = parseInt(req.params.id, 10);
   const info = lxd_db.prepare('DELETE FROM lxd_orders WHERE lxd_id = ?').run(id);
   if (!info.changes) return lxd_fail(res, 404, '订单不存在');
+  lxd_ok(res, { id: id }, '删除成功');
+});
+
+/* ==================== 后台：轮播管理 ==================== */
+
+// 规范化启用标记：未传时取默认值，否则 0/1
+function lxd_activeFlag(value, dft) {
+  if (value === undefined || value === null || value === '') return dft;
+  return Number(value) ? 1 : 0;
+}
+
+// GET /api/admin/banners/list：后台轮播列表（含停用项，需登录）
+lxd_router.get('/admin/banners/list', lxd_auth, function (req, res) {
+  const list = lxd_db.prepare('SELECT * FROM lxd_banners ORDER BY lxd_sort ASC, lxd_id ASC').all().map(lxd_mapBanner);
+  lxd_ok(res, { total: list.length, list: list });
+});
+
+// POST /api/admin/banners/add：新增轮播
+lxd_router.post('/admin/banners/add', lxd_auth, function (req, res) {
+  const b = req.body || {};
+  const img = String(b.img || '').trim();
+  if (!img) return lxd_fail(res, 400, '轮播图片不能为空');
+  const info = lxd_db.prepare(
+    'INSERT INTO lxd_banners (lxd_img, lxd_title, lxd_sub, lxd_link, lxd_sort, lxd_active) VALUES (?, ?, ?, ?, ?, ?)'
+  ).run(img, String(b.title || ''), String(b.sub || ''), String(b.link || ''), Number(b.sort) || 0, lxd_activeFlag(b.active, 1));
+  const row = lxd_db.prepare('SELECT * FROM lxd_banners WHERE lxd_id = ?').get(Number(info.lastInsertRowid));
+  lxd_ok(res, lxd_mapBanner(row), '新增成功');
+});
+
+// PUT /api/admin/banners/:id：编辑轮播（未传字段保持原值）
+lxd_router.put('/admin/banners/:id', lxd_auth, function (req, res) {
+  const id = parseInt(req.params.id, 10);
+  const row = lxd_db.prepare('SELECT * FROM lxd_banners WHERE lxd_id = ?').get(id);
+  if (!row) return lxd_fail(res, 404, '轮播不存在');
+  const b = req.body || {};
+  lxd_db.prepare(
+    'UPDATE lxd_banners SET lxd_img=?, lxd_title=?, lxd_sub=?, lxd_link=?, lxd_sort=?, lxd_active=? WHERE lxd_id=?'
+  ).run(
+    b.img !== undefined ? String(b.img) : row.lxd_img,
+    b.title !== undefined ? String(b.title) : row.lxd_title,
+    b.sub !== undefined ? String(b.sub) : row.lxd_sub,
+    b.link !== undefined ? String(b.link) : row.lxd_link,
+    b.sort !== undefined ? Number(b.sort) : row.lxd_sort,
+    lxd_activeFlag(b.active, row.lxd_active),
+    id
+  );
+  const updated = lxd_db.prepare('SELECT * FROM lxd_banners WHERE lxd_id = ?').get(id);
+  lxd_ok(res, lxd_mapBanner(updated), '更新成功');
+});
+
+// DELETE /api/admin/banners/:id：删除轮播（仅删除本表数据）
+lxd_router.delete('/admin/banners/:id', lxd_auth, function (req, res) {
+  const id = parseInt(req.params.id, 10);
+  const info = lxd_db.prepare('DELETE FROM lxd_banners WHERE lxd_id = ?').run(id);
+  if (!info.changes) return lxd_fail(res, 404, '轮播不存在');
+  lxd_ok(res, { id: id }, '删除成功');
+});
+
+/* ==================== 后台：活动管理 ==================== */
+
+// GET /api/admin/activities/list：后台活动列表（含停用项与关联商品图片）
+lxd_router.get('/admin/activities/list', lxd_auth, function (req, res) {
+  const list = lxd_db.prepare(
+    'SELECT a.*, p.lxd_img AS lxd_pimg FROM lxd_activities a ' +
+    'LEFT JOIN lxd_products p ON p.lxd_id = a.lxd_pid ' +
+    'ORDER BY a.lxd_section ASC, a.lxd_sort ASC, a.lxd_id ASC'
+  ).all().map(lxd_mapActivity);
+  lxd_ok(res, { total: list.length, list: list });
+});
+
+// POST /api/admin/activities/add：新增首页活动
+lxd_router.post('/admin/activities/add', lxd_auth, function (req, res) {
+  const b = req.body || {};
+  const tag = String(b.tag || '').trim();
+  if (!tag) return lxd_fail(res, 400, '活动标签不能为空');
+  const section = b.section === '02' ? '02' : '01';
+  const pid = (b.pid === undefined || b.pid === null || b.pid === '') ? null : (Number(b.pid) || null);
+  const info = lxd_db.prepare(
+    'INSERT INTO lxd_activities (lxd_section, lxd_tag, lxd_save, lxd_price, lxd_pid, lxd_sort, lxd_active) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(section, tag, String(b.save || ''), Number(b.price) || 0, pid, Number(b.sort) || 0, lxd_activeFlag(b.active, 1));
+  const row = lxd_db.prepare(
+    'SELECT a.*, p.lxd_img AS lxd_pimg FROM lxd_activities a LEFT JOIN lxd_products p ON p.lxd_id = a.lxd_pid WHERE a.lxd_id = ?'
+  ).get(Number(info.lastInsertRowid));
+  lxd_ok(res, lxd_mapActivity(row), '新增成功');
+});
+
+// PUT /api/admin/activities/:id：编辑首页活动
+lxd_router.put('/admin/activities/:id', lxd_auth, function (req, res) {
+  const id = parseInt(req.params.id, 10);
+  const row = lxd_db.prepare('SELECT * FROM lxd_activities WHERE lxd_id = ?').get(id);
+  if (!row) return lxd_fail(res, 404, '活动不存在');
+  const b = req.body || {};
+  const pid = (b.pid === undefined) ? row.lxd_pid
+    : ((b.pid === null || b.pid === '') ? null : (Number(b.pid) || null));
+  lxd_db.prepare(
+    'UPDATE lxd_activities SET lxd_section=?, lxd_tag=?, lxd_save=?, lxd_price=?, lxd_pid=?, lxd_sort=?, lxd_active=? WHERE lxd_id=?'
+  ).run(
+    b.section === '02' ? '02' : (b.section === '01' ? '01' : row.lxd_section),
+    b.tag !== undefined ? String(b.tag) : row.lxd_tag,
+    b.save !== undefined ? String(b.save) : row.lxd_save,
+    b.price !== undefined ? Number(b.price) : row.lxd_price,
+    pid,
+    b.sort !== undefined ? Number(b.sort) : row.lxd_sort,
+    lxd_activeFlag(b.active, row.lxd_active),
+    id
+  );
+  const updated = lxd_db.prepare(
+    'SELECT a.*, p.lxd_img AS lxd_pimg FROM lxd_activities a LEFT JOIN lxd_products p ON p.lxd_id = a.lxd_pid WHERE a.lxd_id = ?'
+  ).get(id);
+  lxd_ok(res, lxd_mapActivity(updated), '更新成功');
+});
+
+// DELETE /api/admin/activities/:id：删除活动（不物理删除关联商品）
+lxd_router.delete('/admin/activities/:id', lxd_auth, function (req, res) {
+  const id = parseInt(req.params.id, 10);
+  const info = lxd_db.prepare('DELETE FROM lxd_activities WHERE lxd_id = ?').run(id);
+  if (!info.changes) return lxd_fail(res, 404, '活动不存在');
+  lxd_ok(res, { id: id }, '删除成功');
+});
+
+/* ==================== 后台：优惠券管理 ==================== */
+
+// GET /api/admin/coupons/list：后台优惠券列表（含停用项）
+lxd_router.get('/admin/coupons/list', lxd_auth, function (req, res) {
+  const list = lxd_db.prepare(
+    'SELECT * FROM lxd_coupons ORDER BY lxd_group_key ASC, lxd_sort ASC, lxd_id ASC'
+  ).all().map(lxd_mapCoupon);
+  lxd_ok(res, { total: list.length, list: list });
+});
+
+// POST /api/admin/coupons/add：新增优惠券
+lxd_router.post('/admin/coupons/add', lxd_auth, function (req, res) {
+  const b = req.body || {};
+  const amount = Number(b.amount) || 0;
+  if (!amount) return lxd_fail(res, 400, '优惠金额不能为空');
+  const group = b.group === 'full' ? 'full' : 'shop';
+  const info = lxd_db.prepare(
+    'INSERT INTO lxd_coupons (lxd_group_key, lxd_amount, lxd_cond, lxd_sort, lxd_active) VALUES (?, ?, ?, ?, ?)'
+  ).run(group, amount, String(b.cond || ''), Number(b.sort) || 0, lxd_activeFlag(b.active, 1));
+  const row = lxd_db.prepare('SELECT * FROM lxd_coupons WHERE lxd_id = ?').get(Number(info.lastInsertRowid));
+  lxd_ok(res, lxd_mapCoupon(row), '新增成功');
+});
+
+// PUT /api/admin/coupons/:id：编辑优惠券
+lxd_router.put('/admin/coupons/:id', lxd_auth, function (req, res) {
+  const id = parseInt(req.params.id, 10);
+  const row = lxd_db.prepare('SELECT * FROM lxd_coupons WHERE lxd_id = ?').get(id);
+  if (!row) return lxd_fail(res, 404, '优惠券不存在');
+  const b = req.body || {};
+  lxd_db.prepare(
+    'UPDATE lxd_coupons SET lxd_group_key=?, lxd_amount=?, lxd_cond=?, lxd_sort=?, lxd_active=? WHERE lxd_id=?'
+  ).run(
+    b.group === 'full' ? 'full' : (b.group === 'shop' ? 'shop' : row.lxd_group_key),
+    b.amount !== undefined ? Number(b.amount) : row.lxd_amount,
+    b.cond !== undefined ? String(b.cond) : row.lxd_cond,
+    b.sort !== undefined ? Number(b.sort) : row.lxd_sort,
+    lxd_activeFlag(b.active, row.lxd_active),
+    id
+  );
+  const updated = lxd_db.prepare('SELECT * FROM lxd_coupons WHERE lxd_id = ?').get(id);
+  lxd_ok(res, lxd_mapCoupon(updated), '更新成功');
+});
+
+// DELETE /api/admin/coupons/:id：删除优惠券
+lxd_router.delete('/admin/coupons/:id', lxd_auth, function (req, res) {
+  const id = parseInt(req.params.id, 10);
+  const info = lxd_db.prepare('DELETE FROM lxd_coupons WHERE lxd_id = ?').run(id);
+  if (!info.changes) return lxd_fail(res, 404, '优惠券不存在');
+  lxd_ok(res, { id: id }, '删除成功');
+});
+
+/* ==================== 后台：评价管理 ==================== */
+
+// GET /api/admin/reviews/list：后台评价列表（含停用项）
+lxd_router.get('/admin/reviews/list', lxd_auth, function (req, res) {
+  const list = lxd_db.prepare('SELECT * FROM lxd_reviews ORDER BY lxd_sort ASC, lxd_id ASC').all().map(lxd_mapReview);
+  lxd_ok(res, { total: list.length, list: list });
+});
+
+// POST /api/admin/reviews/add：新增用户评价
+lxd_router.post('/admin/reviews/add', lxd_auth, function (req, res) {
+  const b = req.body || {};
+  const user = String(b.user || '').trim();
+  if (!user) return lxd_fail(res, 400, '评价用户不能为空');
+  let rate = Number(b.rate) || 5;
+  if (rate < 1) rate = 1;
+  if (rate > 5) rate = 5;
+  const info = lxd_db.prepare(
+    'INSERT INTO lxd_reviews (lxd_user, lxd_product, lxd_rate, lxd_text, lxd_time, lxd_sort, lxd_active) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(user, String(b.product || ''), rate, String(b.text || ''), String(b.time || lxd_sqlite.lxd_fmtDate(new Date()).slice(0, 10)), Number(b.sort) || 0, lxd_activeFlag(b.active, 1));
+  const row = lxd_db.prepare('SELECT * FROM lxd_reviews WHERE lxd_id = ?').get(Number(info.lastInsertRowid));
+  lxd_ok(res, lxd_mapReview(row), '新增成功');
+});
+
+// PUT /api/admin/reviews/:id：编辑用户评价
+lxd_router.put('/admin/reviews/:id', lxd_auth, function (req, res) {
+  const id = parseInt(req.params.id, 10);
+  const row = lxd_db.prepare('SELECT * FROM lxd_reviews WHERE lxd_id = ?').get(id);
+  if (!row) return lxd_fail(res, 404, '评价不存在');
+  const b = req.body || {};
+  let rate = b.rate !== undefined ? Number(b.rate) : row.lxd_rate;
+  if (rate < 1) rate = 1;
+  if (rate > 5) rate = 5;
+  lxd_db.prepare(
+    'UPDATE lxd_reviews SET lxd_user=?, lxd_product=?, lxd_rate=?, lxd_text=?, lxd_time=?, lxd_sort=?, lxd_active=? WHERE lxd_id=?'
+  ).run(
+    b.user !== undefined ? String(b.user) : row.lxd_user,
+    b.product !== undefined ? String(b.product) : row.lxd_product,
+    rate,
+    b.text !== undefined ? String(b.text) : row.lxd_text,
+    b.time !== undefined ? String(b.time) : row.lxd_time,
+    b.sort !== undefined ? Number(b.sort) : row.lxd_sort,
+    lxd_activeFlag(b.active, row.lxd_active),
+    id
+  );
+  const updated = lxd_db.prepare('SELECT * FROM lxd_reviews WHERE lxd_id = ?').get(id);
+  lxd_ok(res, lxd_mapReview(updated), '更新成功');
+});
+
+// DELETE /api/admin/reviews/:id：删除用户评价
+lxd_router.delete('/admin/reviews/:id', lxd_auth, function (req, res) {
+  const id = parseInt(req.params.id, 10);
+  const info = lxd_db.prepare('DELETE FROM lxd_reviews WHERE lxd_id = ?').run(id);
+  if (!info.changes) return lxd_fail(res, 404, '评价不存在');
   lxd_ok(res, { id: id }, '删除成功');
 });
 

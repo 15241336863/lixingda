@@ -18,22 +18,8 @@
     <div style="width:32px"></div>
   </header>
   <div class="li-container">
-    <div class="li-sec"><h2>可用优惠券</h2><span style="font-size:12px;color:var(--li-text2)">共 3 张</span></div>
-    <div class="li-admin-card" style="display:flex;align-items:center;gap:16px">
-      <div style="color:var(--li-red);min-width:86px;text-align:center"><b style="font-size:28px">50</b><span> 元</span></div>
-      <div style="flex:1"><b>满 3500 元可用</b><p style="font-size:12px;color:var(--li-text2);margin-top:5px">全场家具商品通用</p></div>
-      <a class="li-btn" href="all.html" style="padding:8px 14px;font-size:12px">去使用</a>
-    </div>
-    <div class="li-admin-card" style="display:flex;align-items:center;gap:16px">
-      <div style="color:var(--li-red);min-width:86px;text-align:center"><b style="font-size:28px">100</b><span> 元</span></div>
-      <div style="flex:1"><b>满 6000 元可用</b><p style="font-size:12px;color:var(--li-text2);margin-top:5px">全场家具商品通用</p></div>
-      <a class="li-btn" href="all.html" style="padding:8px 14px;font-size:12px">去使用</a>
-    </div>
-    <div class="li-admin-card" style="display:flex;align-items:center;gap:16px">
-      <div style="color:var(--li-red);min-width:86px;text-align:center"><b style="font-size:28px">20</b><span> 元</span></div>
-      <div style="flex:1"><b>新人专享券</b><p style="font-size:12px;color:var(--li-text2);margin-top:5px">满 1000 元可用</p></div>
-      <a class="li-btn" href="all.html" style="padding:8px 14px;font-size:12px">去使用</a>
-    </div>
+    <div class="li-sec"><h2>可用优惠券</h2><span id="liCpnCount" style="font-size:12px;color:var(--li-text2)">加载中…</span></div>
+    <div id="liCpnList"></div>
   </div>
 </main>
 <nav class="li-tab5">
@@ -44,6 +30,26 @@
   <a href="profile.html" data-tab="user" class="li-on"><span class="li-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c.6-3.8 3.8-6 7.5-6s6.9 2.2 7.5 6"/></svg></span>个人中心</a>
 </nav>
 <script src="js/app.js"></script>
-<script>LI.setTab('user');</script>
+<script>
+LI.setTab('user');
+
+// 优惠券接口优先渲染，失败时 app.js 已回退 data/coupons.json
+LI.getCoupons().then(function (list) {
+  var lxd_list = list || [];
+  document.getElementById('liCpnCount').textContent = '共 ' + lxd_list.length + ' 张';
+  document.getElementById('liCpnList').innerHTML = lxd_list.map(function (c) {
+    var lxd_group = c.group === 'full' ? '满额消费券' : '店铺立减券';
+    var lxd_cond = c.cond || '无门槛可用';
+    return '<div class="li-admin-card" style="display:flex;align-items:center;gap:16px">' +
+      '<div style="color:var(--li-red);min-width:86px;text-align:center"><b style="font-size:28px">' + c.amount + '</b><span> 元</span></div>' +
+      '<div style="flex:1"><b>' + lxd_cond + '</b><p style="font-size:12px;color:var(--li-text2);margin-top:5px">' + lxd_group + ' · 全场家具商品通用</p></div>' +
+      '<a class="li-btn" href="all.html" style="padding:8px 14px;font-size:12px">去使用</a>' +
+    '</div>';
+  }).join('');
+}).catch(function (err) {
+  console.error('[coupon.html] 优惠券加载失败', err);
+  document.getElementById('liCpnCount').textContent = '加载失败';
+});
+</script>
 </body>
 </html>

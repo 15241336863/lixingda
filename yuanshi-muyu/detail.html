@@ -66,7 +66,7 @@
     // 板块1：商品（图 + 促销 + 标题 + 规格/配送）
     var secGoods =
       '<div class="li-dsec" id="liSec-goods">' +
-        '<div class="li-dmain"><img src="img/' + p.img + '" alt="' + p.name + '"></div>' +
+        '<div class="li-dmain"><img src="' + LI.imgUrl(p.img) + '" alt="' + p.name + '"></div>' +
         '<div class="li-promo">' +
           '<span class="li-plabel">限时折扣</span>' +
           '<span class="li-pnow"><i>¥</i>' + p.price + '</span>' +
@@ -106,7 +106,7 @@
       '<div class="li-dsec" id="liSec-detail">' +
         '<div class="li-ddesc">' +
           '<h4>产品描述</h4><p>' + p.desc + '</p>' +
-          '<img class="li-dbigimg" src="img/' + p.img + '" alt="' + p.name + '">' +
+          '<img class="li-dbigimg" src="' + LI.imgUrl(p.img) + '" alt="' + p.name + '">' +
           '<h4 style="margin-top:14px">产品参数</h4>' +
           '<p>主材：北美FAS级橡木 / 环保水性漆<br>适用空间：' + ({living:'客厅',bedroom:'卧室',dining:'餐厅',office:'办公'}[p.cat] || '全屋') + '<br>售后：7天无理由退换 · 3年质保</p>' +
         '</div>' +
@@ -191,7 +191,7 @@
           '<div class="li-ruser"><span class="li-ravatar">' + r.user.slice(0, 1) + '</span><b>' + r.user + '</b><span class="li-rtime">' + r.time + '</span></div>' +
           '<div class="li-rstars">' + stars + '</div>' +
           '<div class="li-rtext">' + r.text + '</div>' +
-          '<div class="li-rpic"><img src="img/' + prod.img + '" alt="实拍图"><img src="img/' + prod.img + '" alt="实拍图"></div>' +
+          '<div class="li-rpic"><img src="' + LI.imgUrl(prod.img) + '" alt="实拍图"><img src="' + LI.imgUrl(prod.img) + '" alt="实拍图"></div>' +
           '<div class="li-rfoot"><span>颜色分类：' + ({living:'原木色',bedroom:'橡木色',dining:'胡桃色',office:'浅木色'}[prod.cat] || '默认色') + '</span><button class="li-rlike" data-like>有用(' + (10 + r.rate * 13) + ')</button></div>' +
           '</div>';
       }).join('') || '<div class="li-empty"><p>暂无评论</p></div>';
