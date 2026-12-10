@@ -88,16 +88,21 @@
     // 板块2：评论
     var secComment =
       '<div class="li-dsec" id="liSec-comment">' +
-        '<div class="li-rev-head"><b>商品评论</b><span class="li-good">好评率 ' + (Math.round(p.rate * 20)) + '%</span></div>' +
+        '<div class="li-rev-head"><b>商品评论</b><span class="li-good" id="liGoodRate">好评率 ' + (Math.round(p.rate * 20)) + '%</span><button class="li-rev-write" id="liRevWrite">写评论</button></div>' +
         '<div class="li-rev-summary">' +
-          '<div class="li-rs-score"><b>' + (Math.round(p.rate * 20) / 20) + '</b><span>综合评分</span></div>' +
-          '<div class="li-rs-bars">' +
+          '<div class="li-rs-score"><b id="liRsScore">' + (Math.round(p.rate * 20) / 20) + '</b><span>综合评分</span></div>' +
+          '<div class="li-rs-bars" id="liRsBars">' +
             '<div class="li-rsbar"><span>好评</span><i><em style="width:90%"></em></i><b>' + (Math.round(p.rate * 20)) + '%</b></div>' +
             '<div class="li-rsbar"><span>中评</span><i><em style="width:8%"></em></i><b>8%</b></div>' +
             '<div class="li-rsbar"><span>差评</span><i><em style="width:2%"></em></i><b>2%</b></div>' +
           '</div>' +
         '</div>' +
-        '<div class="li-rev-tags"><span>质量很好</span><span>物流快</span><span>做工精致</span><span>和图片一致</span></div>' +
+        '<div class="li-rev-tags" id="liRevTags"><span>质量很好</span><span>物流快</span><span>做工精致</span><span>和图片一致</span></div>' +
+        '<div class="li-rev-form li-hidden" id="liRevForm">' +
+          '<div class="li-rf-rate"><span>评分：</span><b data-rate="5">★★★★★</b></div>' +
+          '<textarea class="li-rf-text" id="liRevText" placeholder="分享您的真实使用感受（1-500字）" maxlength="500"></textarea>' +
+          '<div class="li-rf-actions"><button class="li-rf-cancel" id="liRevCancel">取消</button><button class="li-rf-submit" id="liRevSubmit">发布</button></div>' +
+        '</div>' +
         '<div class="li-rev-list" id="liRevList"></div>' +
       '</div>';
 
@@ -108,7 +113,7 @@
           '<h4>产品描述</h4><p>' + p.desc + '</p>' +
           '<img class="li-dbigimg" src="' + LI.imgUrl(p.img) + '" alt="' + p.name + '">' +
           '<h4 style="margin-top:14px">产品参数</h4>' +
-          '<p>主材：北美FAS级橡木 / 环保水性漆<br>适用空间：' + ({living:'客厅',bedroom:'卧室',dining:'餐厅',office:'办公'}[p.cat] || '全屋') + '<br>售后：7天无理由退换 · 3年质保</p>' +
+          '<p>' + LI.productParams(p).map(function (it) { return it.k + '：' + it.v; }).join('<br>') + '</p>' +
         '</div>' +
       '</div>';
 
@@ -136,6 +141,7 @@
 
     // 渲染评论 + 相关推荐子内容
     renderReviews();
+    bindReviewForm();
     renderRel();
 
     // 倒计时
@@ -177,33 +183,131 @@
     onScroll();
   }
 
+  // 评论区：拉取当前商品评论 → 动态更新摘要（好评率/评分条）→ 渲染真实卡片
   function renderReviews() {
     var box = document.getElementById('liRevList');
     if (!box) return;
-    LI.getReviews().then(function (revs) {
-      // 按当前商品名匹配；若无专属评论则用同系列/高好评兜底
-      var mine = revs.filter(function (r) { return r.product === prod.name; });
-      var list = mine.length ? mine : revs.filter(function (r) { return r.rate >= 4; });
-      list = list.slice(0, 3);
-      box.innerHTML = list.map(function (r) {
-        var stars = '★★★★★'.slice(0, r.rate) + '☆☆☆☆☆'.slice(0, 5 - r.rate);
-        return '<div class="li-rev">' +
-          '<div class="li-ruser"><span class="li-ravatar">' + r.user.slice(0, 1) + '</span><b>' + r.user + '</b><span class="li-rtime">' + r.time + '</span></div>' +
-          '<div class="li-rstars">' + stars + '</div>' +
-          '<div class="li-rtext">' + r.text + '</div>' +
-          '<div class="li-rpic"><img src="' + LI.imgUrl(prod.img) + '" alt="实拍图"><img src="' + LI.imgUrl(prod.img) + '" alt="实拍图"></div>' +
-          '<div class="li-rfoot"><span>颜色分类：' + ({living:'原木色',bedroom:'橡木色',dining:'胡桃色',office:'浅木色'}[prod.cat] || '默认色') + '</span><button class="li-rlike" data-like>有用(' + (10 + r.rate * 13) + ')</button></div>' +
-          '</div>';
-      }).join('') || '<div class="li-empty"><p>暂无评论</p></div>';
-      // 点赞交互
-      box.querySelectorAll('.li-rlike').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var n = parseInt(b.textContent.replace(/\D/g, ''), 10) + 1;
-          b.textContent = '有用(' + n + ')';
-          b.classList.add('liked');
+    box.innerHTML = '<div class="li-empty"><p>评论加载中…</p></div>';
+    LI.getReviews({ product: prod.name, limit: 50 }).then(function (mine) {
+      var list = mine && mine.length ? mine : [];
+      if (!list.length) {
+        // 无专属评论：用全站高评分兜底，避免空白
+        return LI.getReviews({ limit: 50 }).then(function (all) {
+          return (all || []).filter(function (r) { return Number(r.rate) >= 4; }).slice(0, 3);
         });
+      }
+      return list;
+    }).then(function (list) {
+      list = (list || []).slice(0, 3);
+      updateReviewSummary(list);
+      renderReviewList(list);
+    }).catch(function (e) {
+      console.error('[detail] 评论加载失败', e);
+      box.innerHTML = '<div class="li-empty"><p>评论加载失败</p></div>';
+    });
+  }
+
+  // 根据真实评论计算好评率 / 综合评分 / 各档占比，写回摘要区
+  function updateReviewSummary(list) {
+    list = list || [];
+    if (!list.length) return; // 无评论时保留骨架默认值
+    var total = list.length;
+    var good = list.filter(function (r) { return Number(r.rate) >= 4; }).length;
+    var mid = list.filter(function (r) { return Number(r.rate) === 3; }).length;
+    var bad = list.filter(function (r) { return Number(r.rate) <= 2; }).length;
+    var avg = list.reduce(function (s, r) { return s + Number(r.rate); }, 0) / total;
+    var gp = Math.round(good / total * 100);
+    var mp = Math.round(mid / total * 100);
+    var bp = Math.max(0, 100 - gp - mp);
+    var goodEl = document.getElementById('liGoodRate');
+    var scoreEl = document.getElementById('liRsScore');
+    var barsEl = document.getElementById('liRsBars');
+    if (goodEl) goodEl.textContent = '好评率 ' + gp + '%';
+    if (scoreEl) scoreEl.textContent = (Math.round(avg * 20) / 20);
+    if (barsEl) {
+      barsEl.innerHTML =
+        '<div class="li-rsbar"><span>好评</span><i><em style="width:' + gp + '%"></em></i><b>' + gp + '%</b></div>' +
+        '<div class="li-rsbar"><span>中评</span><i><em style="width:' + mp + '%"></em></i><b>' + mp + '%</b></div>' +
+        '<div class="li-rsbar"><span>差评</span><i><em style="width:' + bp + '%"></em></i><b>' + bp + '%</b></div>';
+    }
+  }
+
+  // 渲染评论列表（真实用户/评分/内容，有图才显示图）
+  function renderReviewList(list) {
+    var box = document.getElementById('liRevList');
+    if (!box) return;
+    if (!list.length) {
+      box.innerHTML = '<div class="li-empty"><p>暂无评论，快来抢沙发吧～</p></div>';
+      return;
+    }
+    box.innerHTML = list.map(function (r) {
+      var rate = Math.max(1, Math.min(5, Number(r.rate) || 5));
+      var stars = '★★★★★'.slice(0, rate) + '☆☆☆☆☆'.slice(0, 5 - rate);
+      var pics = (r.pics && r.pics.length) ? r.pics.slice(0, 3) : [];
+      var picHtml = pics.map(function (u) { return '<img src="' + LI.imgUrl(u) + '" alt="买家秀">'; }).join('');
+      return '<div class="li-rev" data-rid="' + (r.id || '') + '">' +
+        '<div class="li-ruser"><span class="li-ravatar">' + String(r.user || '匿').slice(0, 1) + '</span><b>' + (r.user || '匿名用户') + '</b><span class="li-rtime">' + (r.time || '') + '</span></div>' +
+        '<div class="li-rstars">' + stars + '</div>' +
+        '<div class="li-rtext">' + (r.text || '') + '</div>' +
+        (picHtml ? '<div class="li-rpic">' + picHtml + '</div>' : '') +
+        '<div class="li-rfoot"><button class="li-rlike" data-like>有用</button></div>' +
+        '</div>';
+    }).join('');
+    box.querySelectorAll('.li-rlike').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (b.classList.contains('liked')) return;
+        b.classList.add('liked');
+        b.textContent = '有用(+1)';
       });
-    }).catch(function () { box.innerHTML = '<div class="li-empty"><p>评论加载失败</p></div>'; });
+    });
+  }
+
+  // 写评论表单交互：展开 / 选评分 / 发布 / 取消
+  function bindReviewForm() {
+    var btn = document.getElementById('liRevWrite');
+    var form = document.getElementById('liRevForm');
+    var text = document.getElementById('liRevText');
+    var submit = document.getElementById('liRevSubmit');
+    var cancel = document.getElementById('liRevCancel');
+    var rateEl = form ? form.querySelector('[data-rate]') : null;
+    var curRate = 5;
+    if (!btn || !form) return;
+    btn.addEventListener('click', function () {
+      if (LI.needLogin()) return;
+      form.classList.remove('li-hidden');
+      if (text) text.focus();
+    });
+    if (cancel) cancel.addEventListener('click', function () {
+      form.classList.add('li-hidden');
+      if (text) text.value = '';
+    });
+    if (rateEl) {
+      rateEl.style.cursor = 'pointer';
+      rateEl.addEventListener('click', function () {
+        curRate = curRate >= 5 ? 1 : curRate + 1;
+        rateEl.textContent = '★★★★★'.slice(0, curRate) + '☆☆☆☆☆'.slice(0, 5 - curRate);
+        rateEl.setAttribute('data-rate', curRate);
+      });
+    }
+    if (submit) submit.addEventListener('click', function () {
+      var val = (text ? text.value : '').trim();
+      if (!val) { LI.toast('请输入评论内容'); return; }
+      if (val.length > 500) { LI.toast('评论不超过 500 字'); return; }
+      submit.disabled = true;
+      submit.textContent = '发布中…';
+      LI.submitReview({ product: prod.name, rate: curRate, text: val }).then(function () {
+        LI.toast('评论发表成功');
+        if (text) text.value = '';
+        form.classList.add('li-hidden');
+        submit.disabled = false;
+        submit.textContent = '发布';
+        renderReviews(); // 重新拉取，新评论即时出现在列表
+      }).catch(function (err) {
+        LI.toast((err && err.message) || '发表失败，请重试');
+        submit.disabled = false;
+        submit.textContent = '发布';
+      });
+    });
   }
 
   function renderRel() {

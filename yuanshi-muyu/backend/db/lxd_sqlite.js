@@ -30,7 +30,10 @@ function lxd_initSchema() {
       lxd_desc TEXT DEFAULT '',
       lxd_sub TEXT DEFAULT '',
       lxd_old REAL DEFAULT 0,
-      lxd_tag TEXT DEFAULT ''
+      lxd_tag TEXT DEFAULT '',
+      lxd_badge TEXT DEFAULT '',
+      lxd_promo TEXT DEFAULT '',
+      lxd_params TEXT DEFAULT ''
     );
     CREATE TABLE IF NOT EXISTS lxd_categories (
       lxd_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -129,12 +132,12 @@ function lxd_seedProducts() {
   if (row.n > 0) return;
   const list = lxd_readSeed('products.json');
   const stmt = lxd_db.prepare(
-    'INSERT INTO lxd_products (lxd_name, lxd_cat, lxd_price, lxd_stock, lxd_sales, lxd_rating, lxd_img, lxd_desc, lxd_sub, lxd_old, lxd_tag) ' +
-    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    'INSERT INTO lxd_products (lxd_name, lxd_cat, lxd_price, lxd_stock, lxd_sales, lxd_rating, lxd_img, lxd_desc, lxd_sub, lxd_old, lxd_tag, lxd_badge, lxd_promo, lxd_params) ' +
+    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
   );
   lxd_db.exec('BEGIN');
   list.forEach(function (p) {
-    stmt.run(p.name, p.cat, p.price, p.stock, p.sales, p.rate, p.img, p.desc, p.sub || '', p.old || 0, p.tag || '');
+    stmt.run(p.name, p.cat, p.price, p.stock, p.sales, p.rate, p.img, p.desc, p.sub || '', p.old || 0, p.tag || '', p.badge || '', p.promo || '', JSON.stringify(p.params || []));
   });
   lxd_db.exec('COMMIT');
   console.log('[lxd_db] 商品种子数据导入完成：' + list.length + ' 条');
@@ -281,9 +284,47 @@ function lxd_seedUsers() {
   console.log('[lxd_db] 默认管理员已创建：lixingda / 123456');
 }
 
+// 迁移：为已存在的老库补齐扩展列（幂等，每次启动检测），并回填默认值
+function lxd_migrateProducts() {
+  const cols = lxd_db.prepare("PRAGMA table_info(lxd_products)").all().map(function (c) { return c.name; });
+  var changed = false;
+  if (cols.indexOf('lxd_badge') === -1) {
+    lxd_db.exec("ALTER TABLE lxd_products ADD COLUMN lxd_badge TEXT DEFAULT ''");
+    changed = true;
+    console.log('[lxd_db] 迁移：lxd_products 新增列 lxd_badge');
+  }
+  if (cols.indexOf('lxd_promo') === -1) {
+    lxd_db.exec("ALTER TABLE lxd_products ADD COLUMN lxd_promo TEXT DEFAULT ''");
+    changed = true;
+    console.log('[lxd_db] 迁移：lxd_products 新增列 lxd_promo');
+  }
+  if (cols.indexOf('lxd_params') === -1) {
+    lxd_db.exec("ALTER TABLE lxd_products ADD COLUMN lxd_params TEXT DEFAULT ''");
+    changed = true;
+    console.log('[lxd_db] 迁移：lxd_products 新增列 lxd_params');
+  }
+  // 仅在本次新增列时回填默认值，避免覆盖用户后续在后台修改的内容
+  if (changed) {
+    lxd_db.prepare("UPDATE lxd_products SET lxd_badge = '最热' WHERE lxd_badge IS NULL OR lxd_badge = ''").run();
+    lxd_db.prepare("UPDATE lxd_products SET lxd_promo = '限时抢7折,店长补贴' WHERE lxd_promo IS NULL OR lxd_promo = ''").run();
+    var spaceMap = { living: '客厅', bedroom: '卧室', dining: '餐厅', office: '办公' };
+    var upd = lxd_db.prepare('UPDATE lxd_products SET lxd_params = ? WHERE lxd_id = ?');
+    lxd_db.prepare('SELECT lxd_id, lxd_cat FROM lxd_products WHERE lxd_params IS NULL OR lxd_params = \'\'').all().forEach(function (r) {
+      var arr = [
+        { k: '主材', v: '北美FAS级橡木 / 环保水性漆' },
+        { k: '适用空间', v: spaceMap[r.lxd_cat] || '全屋' },
+        { k: '售后', v: '7天无理由退换 · 3年质保' }
+      ];
+      upd.run(JSON.stringify(arr), r.lxd_id);
+    });
+    console.log('[lxd_db] 迁移：已回填默认角标、促销标签与产品参数');
+  }
+}
+
 // 依次初始化表结构与全部种子数据
 function lxd_init() {
   lxd_initSchema();
+  lxd_migrateProducts();
   lxd_seedCategories();
   lxd_seedProducts();
   lxd_seedOrders();

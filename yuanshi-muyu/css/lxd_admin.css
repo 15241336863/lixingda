@@ -135,3 +135,19 @@
   font-size: 12px; color: #fff; background: var(--li-primary); cursor: pointer;
 }
 .li-imgpick-tip { font-size: 11px; color: var(--li-text2); }
+
+/* ---------- 促销标签编辑器（逗号分隔） ---------- */
+.li-tags-input { display: flex; flex-direction: column; gap: 6px; }
+.li-tag-row { display: flex; gap: 6px; }
+.li-tag-row input { flex: 1; min-width: 0; }
+.li-tag-del { border: 1px solid var(--li-line); background: #fff; color: #e03a2e; font-size: 12px; padding: 0 10px; border-radius: 6px; }
+
+/* ---------- 产品参数编辑器（键值对） ---------- */
+.li-params-input { display: flex; flex-direction: column; gap: 6px; }
+.li-param-row { display: flex; gap: 6px; }
+.li-param-row input { flex: 1; min-width: 0; }
+.li-param-row [data-pk] { max-width: 38%; }
+.li-param-del { border: 1px solid var(--li-line); background: #fff; color: #e03a2e; font-size: 12px; padding: 0 10px; border-radius: 6px; }
+
+/* 标签/参数“添加”按钮（共用） */
+.li-tag-add, .li-param-add { align-self: flex-start; border: 1px dashed var(--li-line); background: #fafafa; color: var(--li-text2); font-size: 12px; padding: 5px 14px; border-radius: 6px; }

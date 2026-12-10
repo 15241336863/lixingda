@@ -40,6 +40,30 @@ function lxd_page(query) {
 }
 
 // 把数据库商品行转换为前端使用的字段结构
+// 解析商品参数（数据库存 JSON 字符串），失败/空返回空数组；只保留有键名的项
+function lxd_parseParams(raw) {
+  if (!raw) return [];
+  try {
+    var arr = JSON.parse(raw);
+    if (Array.isArray(arr)) {
+      return arr.filter(function (x) { return x && String(x.k || '').trim(); })
+        .map(function (x) { return { k: String(x.k).trim(), v: String(x.v || '').trim() }; });
+    }
+  } catch (e) {}
+  return [];
+}
+// 把前端传来的参数（JSON 字符串或数组）规范化为可存库的 JSON 字符串
+function lxd_normalizeParams(val) {
+  var arr = val;
+  if (typeof val === 'string') {
+    try { arr = JSON.parse(val); } catch (e) { return '[]'; }
+  }
+  if (!Array.isArray(arr)) return '[]';
+  var clean = arr.filter(function (x) { return x && String(x.k || '').trim(); })
+    .map(function (x) { return { k: String(x.k).trim(), v: String(x.v || '').trim() }; });
+  return JSON.stringify(clean);
+}
+
 function lxd_mapProduct(row) {
   if (!row) return null;
   return {
@@ -54,7 +78,10 @@ function lxd_mapProduct(row) {
     desc: row.lxd_desc,
     sub: row.lxd_sub,
     old: row.lxd_old,
-    tag: row.lxd_tag
+    tag: row.lxd_tag,
+    badge: row.lxd_badge,
+    promo: row.lxd_promo,
+    params: lxd_parseParams(row.lxd_params)
   };
 }
 
@@ -292,14 +319,36 @@ lxd_router.get('/coupons/list', function (req, res) {
   lxd_ok(res, rows.map(lxd_mapCoupon));
 });
 
-// GET /api/reviews/list：用户口碑（仅启用，支持 limit 限制条数）
+// GET /api/reviews/list：用户口碑（仅启用；支持 product 按商品名过滤、limit 限制条数）
 lxd_router.get('/reviews/list', function (req, res) {
   const limit = parseInt(req.query.limit, 10);
-  let sql = 'SELECT * FROM lxd_reviews WHERE lxd_active = 1 ORDER BY lxd_sort ASC, lxd_id ASC';
+  const product = req.query.product ? String(req.query.product).trim() : '';
+  let sql = 'SELECT * FROM lxd_reviews WHERE lxd_active = 1';
   const args = [];
+  if (product) { sql += ' AND lxd_product = ?'; args.push(product); }
+  sql += ' ORDER BY lxd_sort ASC, lxd_id ASC';
   if (limit && limit > 0) { sql += ' LIMIT ?'; args.push(limit); }
   const rows = lxd_db.prepare(sql).all(...args);
   lxd_ok(res, rows.map(lxd_mapReview));
+});
+
+// POST /api/reviews/add：顾客发表评论（需登录），校验后入库 active=1 直接展示
+lxd_router.post('/reviews/add', lxd_auth, function (req, res) {
+  const b = req.body || {};
+  const product = String(b.product || '').trim();
+  const rate = Math.min(5, Math.max(1, parseInt(b.rate, 10) || 5));
+  const text = String(b.text || '').trim();
+  if (!product) return lxd_fail(res, 400, '商品不能为空');
+  if (!text) return lxd_fail(res, 400, '评论内容不能为空');
+  if (text.length > 500) return lxd_fail(res, 400, '评论内容不能超过 500 字');
+  const user = req.lxd_user || {};
+  const nickname = String(user.lxd_nickname || user.lxd_username || '匿名用户');
+  const today = lxd_sqlite.lxd_fmtDate(new Date()).slice(0, 10);
+  const info = lxd_db.prepare(
+    'INSERT INTO lxd_reviews (lxd_user, lxd_product, lxd_rate, lxd_text, lxd_time, lxd_sort, lxd_active) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).run(nickname, product, rate, text, today, 0, 1);
+  const row = lxd_db.prepare('SELECT * FROM lxd_reviews WHERE lxd_id = ?').get(Number(info.lastInsertRowid));
+  lxd_ok(res, lxd_mapReview(row), '评论发表成功');
 });
 
 /* ==================== 用户注册 / 登录 ==================== */
@@ -394,12 +443,13 @@ lxd_router.post('/admin/products/add', lxd_auth, function (req, res) {
   const cat = String(b.cat || '').trim();
   if (!name || !cat) return lxd_fail(res, 400, '商品名称和分类不能为空');
   const info = lxd_db.prepare(
-    'INSERT INTO lxd_products (lxd_name, lxd_cat, lxd_price, lxd_stock, lxd_sales, lxd_rating, lxd_img, lxd_desc, lxd_sub, lxd_old, lxd_tag) ' +
-    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    'INSERT INTO lxd_products (lxd_name, lxd_cat, lxd_price, lxd_stock, lxd_sales, lxd_rating, lxd_img, lxd_desc, lxd_sub, lxd_old, lxd_tag, lxd_badge, lxd_promo, lxd_params) ' +
+    'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
   ).run(
     name, cat,
     Number(b.price) || 0, Number(b.stock) || 0, Number(b.sales) || 0, Number(b.rating) || 5,
-    String(b.img || ''), String(b.desc || ''), String(b.sub || ''), Number(b.old) || 0, String(b.tag || '')
+    String(b.img || ''), String(b.desc || ''), String(b.sub || ''), Number(b.old) || 0, String(b.tag || ''),
+    String(b.badge || ''), String(b.promo || ''), lxd_normalizeParams(b.params)
   );
   const row = lxd_db.prepare('SELECT * FROM lxd_products WHERE lxd_id = ?').get(Number(info.lastInsertRowid));
   lxd_ok(res, lxd_mapProduct(row), '新增成功');
@@ -412,7 +462,7 @@ lxd_router.put('/admin/products/:id', lxd_auth, function (req, res) {
   if (!row) return lxd_fail(res, 404, '商品不存在');
   const b = req.body || {};
   lxd_db.prepare(
-    'UPDATE lxd_products SET lxd_name=?, lxd_cat=?, lxd_price=?, lxd_stock=?, lxd_sales=?, lxd_rating=?, lxd_img=?, lxd_desc=?, lxd_sub=?, lxd_old=?, lxd_tag=? WHERE lxd_id=?'
+    'UPDATE lxd_products SET lxd_name=?, lxd_cat=?, lxd_price=?, lxd_stock=?, lxd_sales=?, lxd_rating=?, lxd_img=?, lxd_desc=?, lxd_sub=?, lxd_old=?, lxd_tag=?, lxd_badge=?, lxd_promo=?, lxd_params=? WHERE lxd_id=?'
   ).run(
     b.name !== undefined ? String(b.name) : row.lxd_name,
     b.cat !== undefined ? String(b.cat) : row.lxd_cat,
@@ -425,6 +475,9 @@ lxd_router.put('/admin/products/:id', lxd_auth, function (req, res) {
     b.sub !== undefined ? String(b.sub) : row.lxd_sub,
     b.old !== undefined ? Number(b.old) : row.lxd_old,
     b.tag !== undefined ? String(b.tag) : row.lxd_tag,
+    b.badge !== undefined ? String(b.badge) : row.lxd_badge,
+    b.promo !== undefined ? String(b.promo) : row.lxd_promo,
+    b.params !== undefined ? lxd_normalizeParams(b.params) : row.lxd_params,
     id
   );
   const updated = lxd_db.prepare('SELECT * FROM lxd_products WHERE lxd_id = ?').get(id);

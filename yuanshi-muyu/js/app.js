@@ -231,16 +231,54 @@ LI.getCoupons = async function () {
   }
 };
 
-/* ---------- 用户口碑：优先接口，失败回退 data/reviews.json（支持 limit 条数） ---------- */
-LI.getReviews = async function (limit) {
+/* ---------- 用户口碑：优先接口，失败回退 data/reviews.json ---------- */
+// 入参可为数字(limit) 或 {product, limit}：按商品名过滤、限制条数
+LI.getReviews = async function (opts) {
   try {
-    const q = limit ? '?limit=' + encodeURIComponent(limit) : '';
-    return await LI.request('/reviews/list' + q);
+    var qs = [];
+    if (typeof opts === 'number') qs.push('limit=' + encodeURIComponent(opts));
+    else if (opts) {
+      if (opts.product) qs.push('product=' + encodeURIComponent(opts.product));
+      if (opts.limit) qs.push('limit=' + encodeURIComponent(opts.limit));
+    }
+    return await LI.request('/reviews/list' + (qs.length ? '?' + qs.join('&') : ''));
   } catch (e) {
     console.error('[LI.getReviews] 接口不可用，回退本地 JSON：' + e.message);
-    const list = await LI.fetchData('reviews.json');
-    return limit ? list.slice(0, Number(limit)) : list;
+    var list = await LI.fetchData('reviews.json');
+    var out = list.filter(function (r) { return r.active !== false; });
+    if (typeof opts === 'object' && opts && opts.product) out = out.filter(function (r) { return r.product === opts.product; });
+    var lim = typeof opts === 'number' ? opts : (opts && opts.limit);
+    return lim ? out.slice(0, Number(lim)) : out;
   }
+};
+
+// 顾客发表评论（需登录；payload: {product, rate, text}）
+LI.submitReview = async function (payload) {
+  return await LI.request('/reviews/add', { method: 'POST', body: payload });
+};
+
+/* ---------- 商品展示辅助：角标 / 促销标签 / 产品参数 ---------- */
+// 促销标签组（逗号分隔）渲染为 span 列表
+LI.promoTags = function (p) {
+  if (!p || !p.promo) return '';
+  return String(p.promo).split(/[,，]/).map(function (t) {
+    var s = String(t || '').trim();
+    return s ? '<span class="li-ptag">' + s + '</span>' : '';
+  }).join('');
+};
+// 列表角标（如"最热"）
+LI.badge = function (p) {
+  return (p && p.badge) ? '<span class="li-badge">' + String(p.badge) + '</span>' : '';
+};
+// 产品参数访问器：数据为空时返回按分类映射的默认三项，保证详情页始终有内容
+LI.productParams = function (p) {
+  if (p && Array.isArray(p.params) && p.params.length) return p.params;
+  var spaceMap = { living: '客厅', bedroom: '卧室', dining: '餐厅', office: '办公' };
+  return [
+    { k: '主材', v: '北美FAS级橡木 / 环保水性漆' },
+    { k: '适用空间', v: (p && spaceMap[p.cat]) || '全屋' },
+    { k: '售后', v: '7天无理由退换 · 3年质保' }
+  ];
 };
 
 // 静态用户资料仍读取本地 JSON
@@ -358,11 +396,13 @@ LI.prodCard = function (p, i) {
   <article class="li-card" data-id="${p.id}">
     <a href="detail.html?id=${p.id}" class="li-img">
       ${p.tag ? `<span class="li-tag">${p.tag}</span>` : ''}
+      ${LI.badge(p)}
       <img src="${LI.imgUrl(p.img)}" alt="${p.name}" loading="lazy">
     </a>
     <div class="li-body">
       <a href="detail.html?id=${p.id}" class="li-name">${p.name}</a>
       <p class="li-sub">${p.sub}</p>
+      ${LI.promoTags(p) ? `<div class="li-ptags">${LI.promoTags(p)}</div>` : ''}
       <div class="li-row">
         <div class="li-price"><i>¥</i>${p.price}<span class="li-old">¥${p.old}</span></div>
         <div class="li-acts">
@@ -380,10 +420,10 @@ LI.listRow = function (p) {
   <a class="li-lrow" href="detail.html?id=${p.id}">
     <div class="li-imgbox">
       <img src="${LI.imgUrl(p.img)}" alt="${p.name}" loading="lazy">
-      <span class="li-bigbadge">最热</span>
+      ${p.badge ? `<span class="li-bigbadge">${p.badge}</span>` : ''}
     </div>
     <div class="li-info">
-      <div class="li-ptags"><span class="li-ptag">限时抢7折</span><span class="li-ptag li-blue">店长补贴</span></div>
+      ${LI.promoTags(p) ? `<div class="li-ptags">${LI.promoTags(p)}</div>` : ''}
       <div class="li-name">${p.name}</div>
       <div class="li-sub">${p.sub}</div>
       <div class="li-sales">已售${p.sales}件</div>

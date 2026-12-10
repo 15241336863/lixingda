@@ -326,6 +326,25 @@
             '</div>' +
           '</div></label>';
       }
+      if (f.type === 'tags') {
+        // 促销标签：逗号分隔字符串 → 多行输入，收集时再拼回逗号
+        var tagArr = String(val == null ? '' : val).split(/[,，]/).map(function (s) { return String(s).trim(); }).filter(Boolean);
+        if (!tagArr.length) tagArr = [''];
+        var tagRows = tagArr.map(function (t) {
+          return '<div class="li-tag-row"><input type="text" data-tagval value="' + esc(t) + '" placeholder="标签，如 限时抢7折"><button type="button" class="li-tag-del">删</button></div>';
+        }).join('');
+        return label + '<div class="li-tags-input" data-tagbox="' + esc(f.key) + '">' + tagRows + '<button type="button" class="li-tag-add">+ 添加标签</button></div></label>';
+      }
+      if (f.type === 'params') {
+        // 产品参数：键值对数组（或 JSON 字符串）→ 多行键/值输入，收集时 JSON.stringify
+        var pArr;
+        try { pArr = (typeof val === 'string') ? JSON.parse(val || '[]') : (Array.isArray(val) ? val : []); } catch (e) { pArr = []; }
+        if (!Array.isArray(pArr) || !pArr.length) pArr = [{ k: '', v: '' }];
+        var pRows = pArr.map(function (it) {
+          return '<div class="li-param-row"><input type="text" data-pk value="' + esc(it && it.k ? it.k : '') + '" placeholder="参数名，如 主材"><input type="text" data-pv value="' + esc(it && it.v ? it.v : '') + '" placeholder="参数值"><button type="button" class="li-param-del">删</button></div>';
+        }).join('');
+        return label + '<div class="li-params-input" data-parambox="' + esc(f.key) + '">' + pRows + '<button type="button" class="li-param-add">+ 添加参数</button></div></label>';
+      }
       return label + '<input data-k="' + esc(f.key) + '" type="' + esc(f.type || 'text') + '" value="' + esc(val) + '" placeholder="' + esc(f.placeholder || '') + '"></label>';
     }).join('');
     var fileInput = form.querySelector('[data-imgfile]');
@@ -341,9 +360,61 @@
         }).catch(function (e) { LI.toast(e.message || '上传失败'); });
       });
     }
+    // 促销标签：增删行
+    form.querySelectorAll('[data-tagbox]').forEach(function (box) {
+      box.addEventListener('click', function (e) {
+        var t = e.target;
+        if (t.classList.contains('li-tag-add')) {
+          var row = document.createElement('div');
+          row.className = 'li-tag-row';
+          row.innerHTML = '<input type="text" data-tagval placeholder="标签"><button type="button" class="li-tag-del">删</button>';
+          box.insertBefore(row, t);
+        } else if (t.classList.contains('li-tag-del')) {
+          var rows = box.querySelectorAll('.li-tag-row');
+          if (rows.length > 1) t.closest('.li-tag-row').remove();
+          else t.closest('.li-tag-row').querySelector('input').value = '';
+        }
+      });
+    });
+    // 产品参数：增删行
+    form.querySelectorAll('[data-parambox]').forEach(function (box) {
+      box.addEventListener('click', function (e) {
+        var t = e.target;
+        if (t.classList.contains('li-param-add')) {
+          var row = document.createElement('div');
+          row.className = 'li-param-row';
+          row.innerHTML = '<input type="text" data-pk placeholder="参数名"><input type="text" data-pv placeholder="参数值"><button type="button" class="li-param-del">删</button>';
+          box.insertBefore(row, t);
+        } else if (t.classList.contains('li-param-del')) {
+          var rows = box.querySelectorAll('.li-param-row');
+          if (rows.length > 1) t.closest('.li-param-row').remove();
+          else { var r = t.closest('.li-param-row'); r.querySelector('[data-pk]').value = ''; r.querySelector('[data-pv]').value = ''; }
+        }
+      });
+    });
     modalSubmit = function () {
       var payload = {};
+      // 普通字段（input/select/textarea 带 data-k）
       form.querySelectorAll('[data-k]').forEach(function (el) { payload[el.dataset.k] = el.value; });
+      // 促销标签 / 产品参数：单独收集
+      fields.forEach(function (f) {
+        if (f.type === 'tags') {
+          var tbox = form.querySelector('[data-tagbox="' + f.key + '"]');
+          var vals = [];
+          if (tbox) tbox.querySelectorAll('input[data-tagval]').forEach(function (i) { if (i.value.trim()) vals.push(i.value.trim()); });
+          payload[f.key] = vals.join(',');
+        }
+        if (f.type === 'params') {
+          var pbox = form.querySelector('[data-parambox="' + f.key + '"]');
+          var arr = [];
+          if (pbox) pbox.querySelectorAll('.li-param-row').forEach(function (row) {
+            var k = row.querySelector('[data-pk]');
+            var v = row.querySelector('[data-pv]');
+            if (k && k.value.trim()) arr.push({ k: k.value.trim(), v: v ? v.value.trim() : '' });
+          });
+          payload[f.key] = JSON.stringify(arr);
+        }
+      });
       onSubmit(payload);
     };
     document.getElementById('liModalMask').classList.remove('li-hidden');
@@ -570,7 +641,10 @@
       { key: 'rating', label: '评分', type: 'number' },
       { key: 'img', label: '商品图片', type: 'image', placeholder: '上传后自动生成，如 uploads/p123.jpg' },
       { key: 'sub', label: '副标题', placeholder: '如 北美橡木·布艺软包' },
-      { key: 'tag', label: '促销标签', placeholder: '热卖 / 新品 / 套装' },
+      { key: 'tag', label: '卡片标签', placeholder: '卡片左上角文字，如 新品 / 热卖' },
+      { key: 'badge', label: '列表角标', placeholder: '大图角标，如 最热（留空不显示）' },
+      { key: 'promo', label: '促销标签', type: 'tags' },
+      { key: 'params', label: '产品参数', type: 'params' },
       { key: 'desc', label: '商品描述', type: 'textarea' }
     ];
     var values = product || { cat: cats.length ? cats[0].key : 'living', price: 0, old: 0, stock: 0, sales: 0, rating: 5 };
